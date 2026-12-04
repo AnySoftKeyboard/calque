@@ -416,7 +416,7 @@
         "usagesDigest": "PaRIEGOHgB+NPED5TaUS0ntGKV1K/aCPYNWGMPpufvg=",
         "recordedInputs": [
           "REPO_MAPPING:mabel+,bazel_tools bazel_tools",
-          "FILE:@@//maven_install.json ae32574d61edd16e8c374d5c0223f58fb37ec2eae01edfe2a0ea9e9e04c03668",
+          "FILE:@@//maven_install.json bca1e50ce3cc4d4eb0c13c5394346a75c592ad004b4ad8576619c9e3f1b6a4e6",
           "FILE:@@mabel+//resolver/maven_install.json 30e3f3d234056a279ad2599e65e3f049c6b5712f7161d7d2253a80c21a9647a1"
         ],
         "generatedRepoSpecs": {
@@ -1533,7 +1533,7 @@
               "jar_repo": "androidx_concurrent__concurrent_futures__1_1_0__jar",
               "deps": [
                 "@androidx_annotation__annotation__1_9_1//:jar",
-                "@com_google_guava__listenablefuture__9999_0_empty_to_avoid_conflict_with_guava//:jar"
+                "@com_google_guava__listenablefuture__1_0//:jar"
               ],
               "exports": [],
               "runtime_deps": [],
@@ -2094,7 +2094,7 @@
                 "@androidx_annotation__annotation__1_9_1//:jar",
                 "@androidx_concurrent__concurrent_futures__1_1_0//:jar",
                 "@androidx_startup__startup_runtime__1_1_1//:aar",
-                "@com_google_guava__listenablefuture__9999_0_empty_to_avoid_conflict_with_guava//:jar"
+                "@com_google_guava__listenablefuture__1_0//:jar"
               ],
               "exports": []
             }
@@ -2765,7 +2765,7 @@
                 "@com_google_code_findbugs__jsr305__3_0_2//:jar",
                 "@com_google_errorprone__error_prone_annotations__2_26_1//:jar",
                 "@com_google_guava__failureaccess__1_0_2//:jar",
-                "@com_google_guava__listenablefuture__9999_0_empty_to_avoid_conflict_with_guava//:jar",
+                "@com_google_guava__listenablefuture__1_0//:jar",
                 "@com_google_j2objc__j2objc_annotations__3_0_0//:jar",
                 "@org_checkerframework__checker_qual__3_42_0//:jar"
               ],
@@ -2774,20 +2774,20 @@
               "processor_classes": []
             }
           },
-          "com_google_guava__listenablefuture__9999_0_empty_to_avoid_conflict_with_guava__jar": {
+          "com_google_guava__listenablefuture__1_0__jar": {
             "repoRuleId": "@@bazel_tools//tools/build_defs/repo:http.bzl%http_file",
             "attributes": {
               "urls": [
-                "https://repo1.maven.org/maven2/com/google/guava/listenablefuture/9999.0-empty-to-avoid-conflict-with-guava/listenablefuture-9999.0-empty-to-avoid-conflict-with-guava.jar"
+                "https://repo1.maven.org/maven2/com/google/guava/listenablefuture/1.0/listenablefuture-1.0.jar"
               ],
-              "downloaded_file_path": "listenablefuture-9999.0-empty-to-avoid-conflict-with-guava.jar",
-              "sha256": "b372a037d4230aa57fbeffdef30fd6123f9c0c2db85d0aced00c91b974f33f99"
+              "downloaded_file_path": "listenablefuture-1.0.jar",
+              "sha256": "e4ad7607e5c0477c6f890ef26a49cb8d1bb4dffb650bab4502afee64644e3069"
             }
           },
-          "com_google_guava__listenablefuture__9999_0_empty_to_avoid_conflict_with_guava": {
+          "com_google_guava__listenablefuture__1_0": {
             "repoRuleId": "@@mabel+//rules:extensions.bzl%_jvm_import_repo",
             "attributes": {
-              "jar_repo": "com_google_guava__listenablefuture__9999_0_empty_to_avoid_conflict_with_guava__jar",
+              "jar_repo": "com_google_guava__listenablefuture__1_0__jar",
               "deps": [],
               "exports": [],
               "runtime_deps": [],
@@ -4266,7 +4266,7 @@
                 "com.google.errorprone:error_prone_annotations:2.26.1|com_google_errorprone__error_prone_annotations__2_26_1|jar|0",
                 "com.google.guava:failureaccess:1.0.2|com_google_guava__failureaccess__1_0_2|jar|0",
                 "com.google.guava:guava:33.2.1-jre|com_google_guava__guava__33_2_1_jre|jar|0",
-                "com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava|com_google_guava__listenablefuture__9999_0_empty_to_avoid_conflict_with_guava|jar|0",
+                "com.google.guava:listenablefuture:1.0|com_google_guava__listenablefuture__1_0|jar|0",
                 "com.google.j2objc:j2objc-annotations:3.0.0|com_google_j2objc__j2objc_annotations__3_0_0|jar|0",
                 "com.intellij:annotations:12.0|com_intellij__annotations__12_0|jar|0",
                 "com.squareup.okio:okio-jvm:3.9.1|com_squareup_okio__okio_jvm__3_9_1|jar|0",
@@ -4488,6 +4488,26 @@
                 "@org_checkerframework__checker_qual__2_5_2//:jar",
                 "@org_codehaus_mojo__animal_sniffer_annotations__1_17//:jar"
               ],
+              "runtime_deps": [],
+              "processor_classes": []
+            }
+          },
+          "com_google_guava__listenablefuture__9999_0_empty_to_avoid_conflict_with_guava__jar": {
+            "repoRuleId": "@@bazel_tools//tools/build_defs/repo:http.bzl%http_file",
+            "attributes": {
+              "urls": [
+                "https://repo1.maven.org/maven2/com/google/guava/listenablefuture/9999.0-empty-to-avoid-conflict-with-guava/listenablefuture-9999.0-empty-to-avoid-conflict-with-guava.jar"
+              ],
+              "downloaded_file_path": "listenablefuture-9999.0-empty-to-avoid-conflict-with-guava.jar",
+              "sha256": "b372a037d4230aa57fbeffdef30fd6123f9c0c2db85d0aced00c91b974f33f99"
+            }
+          },
+          "com_google_guava__listenablefuture__9999_0_empty_to_avoid_conflict_with_guava": {
+            "repoRuleId": "@@mabel+//rules:extensions.bzl%_jvm_import_repo",
+            "attributes": {
+              "jar_repo": "com_google_guava__listenablefuture__9999_0_empty_to_avoid_conflict_with_guava__jar",
+              "deps": [],
+              "exports": [],
               "runtime_deps": [],
               "processor_classes": []
             }

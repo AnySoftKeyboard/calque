@@ -67,6 +67,7 @@ android_binary(
     },
     deps = [
         ":app_lib",
+        "@maven//com/google/guava/listenablefuture",
     ],
 )
 
