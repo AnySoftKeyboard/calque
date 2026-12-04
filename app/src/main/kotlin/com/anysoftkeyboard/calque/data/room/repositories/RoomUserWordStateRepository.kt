@@ -7,6 +7,8 @@ import com.anysoftkeyboard.calque.data.user.UserWordStateRepository
 import com.anysoftkeyboard.calque.linguistics.UserWordStatus
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 
 /** Room-backed implementation of [UserWordStateRepository] using [UserWordStateDao]. */
@@ -131,6 +133,10 @@ class RoomUserWordStateRepository(
             }
         }
     }
+
+    /** Observes the saved words as their Room rows change. */
+    fun observeStarredWords(): Flow<List<UserWordState>> =
+        dao.getStarredWordsFlow().map { rows -> rows.map { it.toDomain() } }
 
     override fun getStarredWords(): List<UserWordState> {
         return runBlocking(Dispatchers.IO) { dao.getStarredWords().map { it.toDomain() } }

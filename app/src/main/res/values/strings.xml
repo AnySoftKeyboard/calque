@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Calque</string>
+    <string name="vault_empty">Star a word while reading to save it here.</string>
+    <string name="vault_load_error">Couldn’t load your saved words.</string>
+    <string name="vault_remove_error">Couldn’t unstar the word. Try again.</string>
+    <string name="vault_retry">Retry</string>
+    <string name="vault_unstar">Unstar</string>
+    <string name="vault_unstar_word">Unstar %1$s</string>
 </resources>

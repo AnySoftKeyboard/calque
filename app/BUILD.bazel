@@ -145,6 +145,20 @@ kt_android_local_test(
 )
 
 kt_android_local_test(
+    name = "vault_view_model_test",
+    srcs = ["src/test/kotlin/com/anysoftkeyboard/calque/ui/vault/VaultViewModelTest.kt"],
+    test_class = "com.anysoftkeyboard.calque.ui.vault.VaultViewModelTest",
+    deps = [
+        ":app_lib",
+        "//core/data",
+        "@maven//androidx/lifecycle/lifecycle-viewmodel-ktx",
+        "@maven//junit/junit",
+        "@maven//org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm",
+        "@maven//org/jetbrains/kotlinx/kotlinx-coroutines-test-jvm",
+    ],
+)
+
+kt_android_local_test(
     name = "room_schema_parity_test",
     srcs = ["src/test/kotlin/com/anysoftkeyboard/calque/data/room/RoomSchemaParityTest.kt"],
     data = [

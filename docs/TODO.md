@@ -455,14 +455,15 @@ Engines exist (see section 0); remaining spec gaps:
 - [ ] Clitic Unpacker screen: animated explode into color-coded blocks and pre-verb toggle.
 - [ ] One ViewModel + `UiState` + `UiEvent` per sandbox (MVI), with tests.
 
-### 4.7 Vault tab (currently a placeholder)
+### 4.7 Vault tab
+- [x] Starred-word list with saved sentences, loading and retry, and an unstar action. The list
+      observes Room changes through `VaultViewModel`. Unstarring preserves reading history.
 - [ ] Mastery summary header: recognized cognates count, Learning count, Mastered count.
 - [ ] Filterable word cards (all / starred / learning / mastered): word, lemma, original context
       sentence.
 - [ ] Swipe right to promote to `Mastered` (removes highlight tint in future readings); undo
       snackbar.
-- [ ] Empty state and delete/unstar action.
-- [ ] VaultViewModel (MVI) backed by the `Flow` DAO queries.
+- [x] Empty state invites the reader to star a word.
 
 ### 4.8 Navigation, app shell, polish
 - [ ] Replace manual `NavStateManager` listener plumbing with state-hoisted navigation, preserve

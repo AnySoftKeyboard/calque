@@ -35,8 +35,11 @@ import com.anysoftkeyboard.calque.R
 import com.anysoftkeyboard.calque.di.AppContainer
 import com.anysoftkeyboard.calque.ui.nav.NavDestination
 import com.anysoftkeyboard.calque.ui.reader.ReaderScreen
+import com.anysoftkeyboard.calque.ui.reader.ReaderUiEvent
 import com.anysoftkeyboard.calque.ui.reader.ReaderViewModel
 import com.anysoftkeyboard.calque.ui.theme.CalqueTheme
+import com.anysoftkeyboard.calque.ui.vault.VaultScreen
+import com.anysoftkeyboard.calque.ui.vault.VaultViewModel
 
 /** Primary top-level navigation shell for Calque. */
 @Composable
@@ -66,7 +69,12 @@ fun CalqueApp(
         bottomBar = {
             BottomNavBar(
                 currentDestination = currentDestination,
-                onSelectDestination = { navManager.navigateTo(it) },
+                onSelectDestination = { destination ->
+                    if (destination == NavDestination.VAULT) {
+                        readerViewModel.onEvent(ReaderUiEvent.ClearSelection)
+                    }
+                    navManager.navigateTo(destination)
+                },
             )
         },
     ) { innerPadding ->
@@ -89,9 +97,16 @@ fun CalqueApp(
                     )
                 }
                 NavDestination.VAULT -> {
-                    PlaceholderScreen(
-                        content = "Vault:\n\nSaved words and custom texts will appear here.",
-                    )
+                    val vaultViewModel: VaultViewModel =
+                        viewModel(
+                            factory =
+                                viewModelFactory {
+                                    initializer {
+                                        VaultViewModel(appContainer.userWordStateRepository)
+                                    }
+                                }
+                        )
+                    VaultScreen(vaultViewModel)
                 }
             }
         }
