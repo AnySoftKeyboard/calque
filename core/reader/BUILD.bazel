@@ -14,6 +14,17 @@ kt_jvm_library(
 )
 
 kt_jvm_test(
+    name = "pronunciation_service_test",
+    size = "small",
+    srcs = ["src/test/kotlin/com/anysoftkeyboard/calque/reader/PronunciationServiceTest.kt"],
+    test_class = "com.anysoftkeyboard.calque.reader.PronunciationServiceTest",
+    deps = [
+        ":reader",
+        "@maven//junit/junit",
+    ],
+)
+
+kt_jvm_test(
     name = "sentence_segmenter_test",
     size = "small",
     srcs = ["src/test/kotlin/com/anysoftkeyboard/calque/reader/SentenceSegmenterTest.kt"],

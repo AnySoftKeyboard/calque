@@ -10,7 +10,10 @@ import com.anysoftkeyboard.calque.di.InMemoryFalseCognatesRepository
 import com.anysoftkeyboard.calque.di.InMemoryUserWordStateRepository
 import com.anysoftkeyboard.calque.linguistics.DictionaryEntry
 import com.anysoftkeyboard.calque.linguistics.UserWordStatus
+import com.anysoftkeyboard.calque.reader.PronunciationResult
+import com.anysoftkeyboard.calque.reader.PronunciationService
 import com.anysoftkeyboard.calque.reader.ReaderMode
+import com.anysoftkeyboard.calque.reader.SpeechSpeed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -125,6 +128,38 @@ class ReaderViewModelTest {
     fun tearDown() {
         Dispatchers.resetMain()
     }
+
+    @Test
+    fun listenReadsTheCurrentSentenceAndReportsMissingVoice() =
+        runTest(testDispatcher) {
+            val calls = mutableListOf<Pair<String, SpeechSpeed>>()
+            val service =
+                object : PronunciationService {
+                    override suspend fun speak(
+                        text: String,
+                        speed: SpeechSpeed
+                    ): PronunciationResult {
+                        calls.add(text to speed)
+                        return PronunciationResult.VOICE_NOT_INSTALLED
+                    }
+
+                    override fun stop() = Unit
+
+                    override fun close() = Unit
+                }
+            val model = ReaderViewModel(createContainer(), testDispatcher, testDispatcher, service)
+            model.onEvent(ReaderUiEvent.SelectLesson(sampleLesson))
+            advanceUntilIdle()
+
+            model.onEvent(ReaderUiEvent.ListenToSentence(SpeechSpeed.SLOW))
+            advanceUntilIdle()
+
+            assertEquals(listOf("El hotel es excelente." to SpeechSpeed.SLOW), calls)
+            assertEquals(
+                PronunciationResult.VOICE_NOT_INSTALLED,
+                model.uiState.value.pronunciationResult
+            )
+        }
 
     @Test
     fun initialState_loadsCurriculumSuccessfully() =

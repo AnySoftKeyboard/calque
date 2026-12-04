@@ -3,6 +3,7 @@ package com.anysoftkeyboard.calque.ui.reader
 import com.anysoftkeyboard.calque.data.models.CuratedLesson
 import com.anysoftkeyboard.calque.linguistics.UserWordStatus
 import com.anysoftkeyboard.calque.reader.ReaderMode
+import com.anysoftkeyboard.calque.reader.SpeechSpeed
 
 /** Sealed interface representing user intents for the Reader screen. */
 sealed interface ReaderUiEvent {
@@ -32,6 +33,10 @@ sealed interface ReaderUiEvent {
 
     /** Dismisses the active word peek sheet. */
     data object ClearSelection : ReaderUiEvent
+
+    data class ListenToWord(val speed: SpeechSpeed) : ReaderUiEvent
+
+    data class ListenToSentence(val speed: SpeechSpeed) : ReaderUiEvent
 
     /** Toggles the interlinear literal gloss scaffolding. */
     data object ToggleInterlinear : ReaderUiEvent

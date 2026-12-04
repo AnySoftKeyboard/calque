@@ -45,6 +45,7 @@ fun ReadingCanvasScreen(
     onNextSentence: () -> Unit,
     onCloseSession: () -> Unit,
     modifier: Modifier = Modifier,
+    pronunciationControls: @Composable () -> Unit = {},
 ) {
     val colors = CalqueTheme.colors
     val currentSentence = activeSession.currentSentence
@@ -87,6 +88,8 @@ fun ReadingCanvasScreen(
             }
 
             if (currentSentence != null) {
+                if (!activeSession.isCompleted) pronunciationControls()
+
                 // Tokens Card
                 Card(
                     modifier = Modifier.fillMaxWidth(),

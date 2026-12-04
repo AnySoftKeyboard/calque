@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -32,6 +33,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.anysoftkeyboard.calque.R
+import com.anysoftkeyboard.calque.audio.AndroidPronunciationService
 import com.anysoftkeyboard.calque.di.AppContainer
 import com.anysoftkeyboard.calque.ui.nav.NavDestination
 import com.anysoftkeyboard.calque.ui.reader.ReaderScreen
@@ -51,8 +53,19 @@ fun CalqueApp(
     var currentDestination by remember { mutableStateOf(navManager.currentDestination) }
     // Owned by the ViewModelStore so reader state survives configuration changes and its scope
     // is cancelled in onCleared().
+    val applicationContext = LocalContext.current.applicationContext
     val readerViewModel: ReaderViewModel =
-        viewModel(factory = viewModelFactory { initializer { ReaderViewModel(appContainer) } })
+        viewModel(
+            factory =
+                viewModelFactory {
+                    initializer {
+                        ReaderViewModel(
+                            appContainer,
+                            pronunciation = AndroidPronunciationService(applicationContext)
+                        )
+                    }
+                }
+        )
     val colors = CalqueTheme.colors
 
     DisposableEffect(navManager) {

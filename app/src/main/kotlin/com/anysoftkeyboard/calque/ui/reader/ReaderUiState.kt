@@ -3,6 +3,7 @@ package com.anysoftkeyboard.calque.ui.reader
 import androidx.compose.runtime.Immutable
 import com.anysoftkeyboard.calque.data.models.CuratedLesson
 import com.anysoftkeyboard.calque.reader.EnrichedSentence
+import com.anysoftkeyboard.calque.reader.PronunciationResult
 import com.anysoftkeyboard.calque.reader.ReaderMode
 import com.anysoftkeyboard.calque.reader.ReadingSource
 import com.anysoftkeyboard.calque.reader.TokenInspection
@@ -52,4 +53,5 @@ data class ReaderUiState(
     val isLoading: Boolean = false,
     val activeSession: ActiveSessionUiState? = null,
     val errorMessage: String? = null,
+    val pronunciationResult: PronunciationResult? = null,
 )

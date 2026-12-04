@@ -5,8 +5,10 @@ import androidx.lifecycle.viewModelScope
 import com.anysoftkeyboard.calque.data.models.CuratedLesson
 import com.anysoftkeyboard.calque.di.AppContainer
 import com.anysoftkeyboard.calque.linguistics.UserWordStatus
+import com.anysoftkeyboard.calque.reader.PronunciationService
 import com.anysoftkeyboard.calque.reader.ReaderMode
 import com.anysoftkeyboard.calque.reader.ReadingSource
+import com.anysoftkeyboard.calque.reader.SpeechSpeed
 import com.anysoftkeyboard.calque.reader.TokenInspector
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +31,7 @@ class ReaderViewModel(
     private val appContainer: AppContainer,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val pronunciation: PronunciationService? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ReaderUiState(isLoading = true))
@@ -36,6 +39,7 @@ class ReaderViewModel(
 
     /** In-flight token inspection; cancelled whenever the selection or sentence changes. */
     private var inspectionJob: Job? = null
+    private var pronunciationJob: Job? = null
 
     init {
         loadCurriculum()
@@ -52,6 +56,16 @@ class ReaderViewModel(
             is ReaderUiEvent.SetReaderMode -> setReaderMode(event.mode)
             is ReaderUiEvent.SelectToken -> selectToken(event.tokenIndex)
             is ReaderUiEvent.ClearSelection -> clearSelection()
+            is ReaderUiEvent.ListenToWord ->
+                listen(uiState.value.activeSession?.activeInspection?.tokenSpan?.text, event.speed)
+            is ReaderUiEvent.ListenToSentence ->
+                listen(
+                    uiState.value.activeSession
+                        ?.takeUnless { it.isCompleted }
+                        ?.currentSentence
+                        ?.textEs,
+                    event.speed
+                )
             is ReaderUiEvent.ToggleInterlinear -> toggleInterlinear()
             is ReaderUiEvent.ToggleTranslation -> toggleTranslation()
             is ReaderUiEvent.SetMirrorHeld -> setMirrorHeld(event.held)
@@ -60,6 +74,29 @@ class ReaderViewModel(
             is ReaderUiEvent.CloseSession -> closeSession()
             is ReaderUiEvent.RefreshCurriculum -> loadCurriculum()
         }
+    }
+
+    private fun listen(text: String?, speed: SpeechSpeed) {
+        if (text.isNullOrBlank()) return
+        val service = pronunciation ?: return
+        stopPronunciation()
+        pronunciationJob =
+            viewModelScope.launch {
+                val result = service.speak(text, speed)
+                _uiState.update { it.copy(pronunciationResult = result) }
+            }
+    }
+
+    fun stopPronunciation() {
+        pronunciationJob?.cancel()
+        pronunciationJob = null
+        pronunciation?.stop()
+        _uiState.update { it.copy(pronunciationResult = null) }
+    }
+
+    override fun onCleared() {
+        pronunciation?.close()
+        super.onCleared()
     }
 
     fun loadCurriculum() {
@@ -138,6 +175,7 @@ class ReaderViewModel(
     }
 
     fun closeSession() {
+        stopPronunciation()
         inspectionJob?.cancel()
         _uiState.update {
             it.copy(currentTab = ReaderTab.CURRICULUM, activeSession = null, errorMessage = null)
@@ -146,6 +184,7 @@ class ReaderViewModel(
     }
 
     fun nextSentence() {
+        stopPronunciation()
         inspectionJob?.cancel()
         _uiState.update { state ->
             val active = state.activeSession ?: return@update state
@@ -170,6 +209,7 @@ class ReaderViewModel(
     }
 
     fun previousSentence() {
+        stopPronunciation()
         inspectionJob?.cancel()
         _uiState.update { state ->
             val active = state.activeSession ?: return@update state
@@ -190,6 +230,7 @@ class ReaderViewModel(
     }
 
     fun jumpToSentence(index: Int) {
+        stopPronunciation()
         inspectionJob?.cancel()
         _uiState.update { state ->
             val active = state.activeSession ?: return@update state
@@ -239,6 +280,7 @@ class ReaderViewModel(
     }
 
     fun selectToken(tokenIndex: Int) {
+        stopPronunciation()
         val active = _uiState.value.activeSession ?: return
         if (active.selectedTokenIndex == tokenIndex) {
             clearSelection()
@@ -273,6 +315,7 @@ class ReaderViewModel(
     }
 
     fun clearSelection() {
+        stopPronunciation()
         inspectionJob?.cancel()
         _uiState.update { state ->
             val active = state.activeSession ?: return@update state

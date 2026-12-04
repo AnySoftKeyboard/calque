@@ -382,10 +382,11 @@ Engines exist (see section 0); remaining spec gaps:
 - [ ] Fake LLM service for unit tests; malformed-JSON and fenced-output test cases.
 
 ### 3.2 Text-to-speech
-- [ ] `PronunciationService` interface (core) + `android.speech.tts.TextToSpeech` implementation
-      (app) for offline `es-ES` / `es-MX`; slow and normal rates.
-- [ ] Handle missing voice data: detect and show an unobtrusive "voice not installed" state.
-- [ ] Lifecycle: init lazily, release in `onCleared()` / application scope.
+- [x] `PronunciationService` uses Android `TextToSpeech` for offline `es-ES` / `es-MX`.
+      Prefer `es-MX` on Mexican Spanish devices and `es-ES` otherwise. Use normal (1×) and slow
+      (0.75×) speech rates for words and sentences.
+- [x] Show a message if no supported offline Spanish voice is installed.
+- [x] Initialize on first playback and release when the reader ViewModel is cleared.
 
 ### 3.3 Offline guarantee
 - [ ] Add a test/CI check that the merged manifest has no `INTERNET` permission (it has none today).
@@ -418,7 +419,8 @@ Engines exist (see section 0); remaining spec gaps:
         (false cognates), Study Indigo background pill for actively learning words
         (`UserWordStatus.LEARNING`). Currently only text color is changed.
   - [ ] Hold-to-reveal should animate the vertical expansion of lines (spec: smooth expand).
-  - [ ] Top bar: progress indicator, full-sentence `[Listen]` button (3.2), global Gloss toggle.
+  - [x] Full-sentence Listen controls (3.2).
+  - [ ] Top bar: progress indicator and global Gloss toggle.
   - [ ] Bottom bar: `[Test Translation]` button opening the grader drawer (3.1).
   - [ ] Level 1+ multi-sentence passage layout (`ReaderMode.PARAGRAPH`): UI switch and layout.
   - [ ] Accessibility: content descriptions, minimum 48dp touch targets, TalkBack labels for
@@ -429,7 +431,7 @@ Engines exist (see section 0); remaining spec gaps:
 - [~] `WordPeekCard` exists (see section 0). Remaining:
   - [ ] Make it a half-height modal bottom sheet with the sentence visible above; dismiss by tap
         or back.
-  - [ ] `[Listen]` slow/normal audio buttons (3.2).
+  - [x] Listen and Slow controls for the tapped word (3.2).
   - [ ] Tense/person breakdown for conjugated verbs.
   - [ ] Amber 4-Part Card layout for false cognates (`word != lookalike`, actual meaning, how to
         say the lookalike, mnemonic); currently a text alert.
