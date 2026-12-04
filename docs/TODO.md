@@ -406,9 +406,9 @@ Engines exist (see section 0); remaining spec gaps:
       (needs a new table and a migration, see 1.5).
 
 ### 4.2 Custom text / paste flow (Flow 3)
-- [~] Raw-text sessions work (`StartRawText`), but only the sample sentence invokes them.
-  Remaining:
-  - [ ] FAB "+ Paste Text" opening a sheet (clipboard paste), save to `user_custom_texts`.
+- [x] Paste Text on Read opens a Spanish passage in the offline reader, with loading and retry.
+- [~] Custom text library follow-ups:
+  - [ ] Save passages to `user_custom_texts`.
   - [ ] Instant readability badge (see section 2).
   - [ ] "Simplify to Level N" toggle (needs 3.1) and original/simplified comparison toggle.
   - [ ] List saved custom texts in Read (and/or Vault); delete and rename.

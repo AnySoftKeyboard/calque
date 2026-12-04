@@ -10,6 +10,7 @@ import com.anysoftkeyboard.calque.reader.ReaderMode
 import com.anysoftkeyboard.calque.reader.ReadingSource
 import com.anysoftkeyboard.calque.reader.SpeechSpeed
 import com.anysoftkeyboard.calque.reader.TokenInspector
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -50,6 +51,8 @@ class ReaderViewModel(
             is ReaderUiEvent.SelectLesson -> startCuratedLesson(event.lesson)
             is ReaderUiEvent.SelectLessonById -> startCuratedLessonById(event.lessonId)
             is ReaderUiEvent.StartRawText -> startRawText(event.title, event.content)
+            ReaderUiEvent.ClearRawTextError ->
+                _uiState.update { it.copy(rawTextOpenFailed = false) }
             is ReaderUiEvent.NextSentence -> nextSentence()
             is ReaderUiEvent.PreviousSentence -> previousSentence()
             is ReaderUiEvent.JumpToSentence -> jumpToSentence(event.index)
@@ -115,6 +118,7 @@ class ReaderViewModel(
     }
 
     fun startCuratedLesson(lesson: CuratedLesson) {
+        if (_uiState.value.openingRawText) return
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
             val source = ReadingSource.Curated(lesson)
@@ -152,24 +156,34 @@ class ReaderViewModel(
     }
 
     fun startRawText(title: String, content: String) {
+        if (_uiState.value.openingRawText) return
+        val text = content.trim()
+        if (text.isEmpty()) return
+        _uiState.update { it.copy(openingRawText = true, rawTextOpenFailed = false) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
-            val source = ReadingSource.RawText(title = title, content = content)
-            val session =
-                withContext(defaultDispatcher) { appContainer.createReaderSession(source) }
-            val sessionState = session.state
-            _uiState.update {
-                it.copy(
-                    currentTab = ReaderTab.ACTIVE_SESSION,
-                    activeSession =
-                        ActiveSessionUiState(
-                            title = title,
-                            source = source,
-                            sentences = sessionState.sentences,
-                        ),
-                    isLoading = false,
-                    errorMessage = null,
-                )
+            try {
+                val source = ReadingSource.RawText(title = title, content = text)
+                val session =
+                    withContext(defaultDispatcher) { appContainer.createReaderSession(source) }
+                val sentences = session.state.sentences
+                check(sentences.isNotEmpty()) { "Raw text yielded no sentences" }
+                _uiState.update {
+                    it.copy(
+                        currentTab = ReaderTab.ACTIVE_SESSION,
+                        activeSession =
+                            ActiveSessionUiState(
+                                title = title,
+                                source = source,
+                                sentences = sentences
+                            ),
+                        openingRawText = false,
+                        errorMessage = null,
+                    )
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: Exception) {
+                _uiState.update { it.copy(openingRawText = false, rawTextOpenFailed = true) }
             }
         }
     }

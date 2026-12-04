@@ -23,16 +23,7 @@ fun ReaderScreen(
     DisposableEffect(viewModel) { onDispose { viewModel.stopPronunciation() } }
 
     when (uiState.currentTab) {
-        ReaderTab.CURRICULUM -> {
-            CurriculumScreen(
-                lessons = uiState.curriculumLessons,
-                onSelectLesson = { viewModel.onEvent(ReaderUiEvent.SelectLesson(it)) },
-                onStartCustomText = { title, content ->
-                    viewModel.onEvent(ReaderUiEvent.StartRawText(title, content))
-                },
-                modifier = modifier,
-            )
-        }
+        ReaderTab.CURRICULUM -> ReaderCurriculum(uiState, viewModel::onEvent, modifier)
         ReaderTab.ACTIVE_SESSION -> {
             val activeSession = uiState.activeSession
             if (activeSession != null) {

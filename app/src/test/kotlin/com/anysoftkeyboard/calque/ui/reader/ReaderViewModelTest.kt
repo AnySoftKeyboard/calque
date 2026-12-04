@@ -2,6 +2,7 @@ package com.anysoftkeyboard.calque.ui.reader
 
 import com.anysoftkeyboard.calque.data.models.CognateRule
 import com.anysoftkeyboard.calque.data.models.CuratedLesson
+import com.anysoftkeyboard.calque.di.AppContainer
 import com.anysoftkeyboard.calque.di.DefaultAppContainer
 import com.anysoftkeyboard.calque.di.InMemoryCognateRulesRepository
 import com.anysoftkeyboard.calque.di.InMemoryCuratedLessonsRepository
@@ -13,6 +14,7 @@ import com.anysoftkeyboard.calque.linguistics.UserWordStatus
 import com.anysoftkeyboard.calque.reader.PronunciationResult
 import com.anysoftkeyboard.calque.reader.PronunciationService
 import com.anysoftkeyboard.calque.reader.ReaderMode
+import com.anysoftkeyboard.calque.reader.ReadingSource
 import com.anysoftkeyboard.calque.reader.SpeechSpeed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -241,6 +243,54 @@ class ReaderViewModelTest {
             assertNotNull(active)
             assertEquals("Raw Spanish Snippet", active!!.title)
             assertEquals(2, active.sentences.size)
+        }
+
+    @Test
+    fun blankPassageDoesNotStartASession() =
+        runTest(testDispatcher) {
+            val model = ReaderViewModel(createContainer(), testDispatcher, testDispatcher)
+            advanceUntilIdle()
+
+            model.onEvent(ReaderUiEvent.StartRawText("Pasted text", " \n\t"))
+            advanceUntilIdle()
+
+            assertEquals(ReaderTab.CURRICULUM, model.uiState.value.currentTab)
+            assertFalse(model.uiState.value.openingRawText)
+            assertNull(model.uiState.value.activeSession)
+        }
+
+    @Test
+    fun passageCanBeRetriedAfterSessionCreationFails() =
+        runTest(testDispatcher) {
+            val container = createContainer()
+            var fail = true
+            val source =
+                object : AppContainer by container {
+                    override fun createReaderSession(source: ReadingSource) =
+                        if (fail) error("Dictionary unavailable")
+                        else container.createReaderSession(source)
+                }
+            val model = ReaderViewModel(source, testDispatcher, testDispatcher)
+            val event = ReaderUiEvent.StartRawText("Pasted text", "  ¡Hola! Leo en casa.  ")
+            advanceUntilIdle()
+
+            model.onEvent(event)
+            assertTrue(model.uiState.value.openingRawText)
+            advanceUntilIdle()
+            assertTrue(model.uiState.value.rawTextOpenFailed)
+            assertFalse(model.uiState.value.openingRawText)
+            assertEquals(ReaderTab.CURRICULUM, model.uiState.value.currentTab)
+
+            fail = false
+            model.onEvent(event)
+            advanceUntilIdle()
+            val state = model.uiState.value
+            assertFalse(state.rawTextOpenFailed)
+            assertEquals(ReaderTab.ACTIVE_SESSION, state.currentTab)
+            assertEquals(
+                listOf("¡Hola!", "Leo en casa."),
+                state.activeSession?.sentences?.map { it.textEs }
+            )
         }
 
     @Test

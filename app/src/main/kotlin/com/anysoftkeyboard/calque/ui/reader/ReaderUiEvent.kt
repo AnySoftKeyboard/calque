@@ -16,6 +16,8 @@ sealed interface ReaderUiEvent {
     /** Starts an ad-hoc reading session from pasted/raw text. */
     data class StartRawText(val title: String, val content: String) : ReaderUiEvent
 
+    data object ClearRawTextError : ReaderUiEvent
+
     /** Advances to the next sentence in the active session. */
     data object NextSentence : ReaderUiEvent
 

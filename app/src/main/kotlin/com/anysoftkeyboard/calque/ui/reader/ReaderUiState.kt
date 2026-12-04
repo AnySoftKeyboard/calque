@@ -54,4 +54,6 @@ data class ReaderUiState(
     val activeSession: ActiveSessionUiState? = null,
     val errorMessage: String? = null,
     val pronunciationResult: PronunciationResult? = null,
+    val openingRawText: Boolean = false,
+    val rawTextOpenFailed: Boolean = false,
 )

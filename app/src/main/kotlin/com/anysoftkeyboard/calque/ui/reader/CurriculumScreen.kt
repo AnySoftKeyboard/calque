@@ -15,13 +15,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.anysoftkeyboard.calque.R
 import com.anysoftkeyboard.calque.data.models.CuratedLesson
 import com.anysoftkeyboard.calque.ui.theme.CalqueTheme
 
@@ -31,6 +34,7 @@ fun CurriculumScreen(
     lessons: List<CuratedLesson>,
     onSelectLesson: (CuratedLesson) -> Unit,
     onStartCustomText: (String, String) -> Unit,
+    onPasteText: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = CalqueTheme.colors
@@ -59,6 +63,8 @@ fun CurriculumScreen(
         )
 
         Spacer(modifier = Modifier.height(16.dp))
+
+        TextButton(onClick = onPasteText) { Text(stringResource(R.string.paste_text)) }
 
         // Quick Starter Card
         Card(
