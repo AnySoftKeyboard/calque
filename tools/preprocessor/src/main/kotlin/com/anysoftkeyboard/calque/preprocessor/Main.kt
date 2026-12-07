@@ -5,7 +5,13 @@ import kotlin.system.exitProcess
 
 /** CLI binary entry point for the Calque seed.db build-time preprocessor. */
 fun main(args: Array<String>) {
-    val options = parseCommandLineArgs(args)
+    val command = args.firstOrNull()
+    if (command != null && !command.startsWith("--")) {
+        runExtractCommand(command, parseCommandLineArgs(args.drop(1)))
+        return
+    }
+
+    val options = parseCommandLineArgs(args.toList())
 
     val rawDbPath = options["--db"]
     if (rawDbPath == null) {
@@ -24,6 +30,20 @@ fun main(args: Array<String>) {
             curatedLessonsFile = resolveFile(options["--curated-lessons"]),
             tatoebaFile = resolveFile(options["--tatoeba"]),
             cognateRulesFile = resolveFile(options["--cognate-rules"]),
+            readingOverridesFile = resolveFile(options["--reading-overrides"]),
+            tatoebaPacks =
+                TatoebaPackConfig(
+                    packSize =
+                        options.positiveInt(
+                            "--tatoeba-pack-size",
+                            TatoebaPackConfig.DEFAULT_PACK_SIZE
+                        ),
+                    packsPerLevel =
+                        options.positiveInt(
+                            "--tatoeba-packs-per-level",
+                            TatoebaPackConfig.DEFAULT_PACKS_PER_LEVEL,
+                        ),
+                ),
         )
 
     println("Starting Calque Data Ingestion Pipeline...")
@@ -35,50 +55,65 @@ fun main(args: Array<String>) {
     val elapsed = System.currentTimeMillis() - startTime
 
     println("Pipeline completed successfully in ${elapsed}ms:")
-    println("  - Dictionary entries inserted: ${summary.dictionaryRows}")
+    printSummary(summary)
+    if ("--strict-overrides" in args && summary.unmatchedReadingOverrides.isNotEmpty()) {
+        System.err.println("Error: reading overrides that match no reading (--strict-overrides)")
+        exitProcess(1)
+    }
+}
+
+private fun printSummary(summary: PipelineSummary) {
+    println("  - Dictionary readings stored: ${summary.dictionaryRows}")
+    println("  - Spellings with several readings: ${summary.ambiguousSpellings}")
+    if (summary.unmatchedReadingOverrides.isNotEmpty()) {
+        println(
+            "  - WARNING: reading overrides matching no reading: ${summary.unmatchedReadingOverrides}"
+        )
+    }
     println("  - False cognate forms expanded: ${summary.falseCognateRows}")
+    if (summary.falseCognateLemmasWithoutDictionaryRows.isNotEmpty()) {
+        println(
+            "  - WARNING: false cognate lemmas with no dictionary rows (not expanded): " +
+                summary.falseCognateLemmasWithoutDictionaryRows.joinToString()
+        )
+    }
     println("  - Curated lesson sentences accepted: ${summary.curatedLessonRows}")
     println("  - Cognate transformer rules seeded: ${summary.cognateRuleRows}")
 }
 
-private fun printUsageAndExit() {
+internal fun printUsageAndExit(message: String? = null) {
+    if (message != null) System.err.println("Error: $message\n")
     System.err.println(
         """
         Usage: preprocessor --db <output-path-to-seed.db> [options]
+               preprocessor <extract-command> [options]
 
-        Options:
+        Build options:
           --kaikki <path>           Path to Kaikki Spanish JSONL dump
           --sublex <path>           Path to SUBTLEX-ESP frequency file
           --dictionary-seed <path>  Path to dictionary_seed.json
           --false-cognates <path>   Path to false_cognates_seed.json
           --curated-lessons <path>  Path to curated_lessons_seed.json
-          --tatoeba <path>          Path to Tatoeba Spanish-English TSV file
+          --tatoeba <path>          Tatoeba candidate pool written by extract-tatoeba (.tsv[.gz])
+          --tatoeba-pack-size <n>   Sentences per Tatoeba lesson (default 8)
+          --tatoeba-packs-per-level <n>  Most Tatoeba lessons per level (default 16)
           --cognate-rules <path>    Path to cognate_rules_seed.json
+          --reading-overrides <path>  Path to reading_overrides.json (primary reading per spelling)
+          --strict-overrides        Fail when a reading override matches no stored reading
+
+        Extract commands (see tools/preprocessor/README.md):
+          extract-sublex --input <SUBTLEX-ESP.xlsx> --output <ranks.tsv> [--limit 25000]
+          extract-kaikki --input <kaikki.jsonl[.gz]> --ranks <ranks.tsv> --output <lemmas.jsonl.gz>
+                         [--extra-words <words.txt>] [--metadata <path>]
+                         [--source-last-modified <text>] [--source-etag <text>]
+          extract-tatoeba --spanish <spa_sentences.tsv> --english <eng_sentences.tsv>
+                          --links <spa-eng_links.tsv> --ranks <ranks.tsv>
+                          --output <pairs.tsv.gz> [--max-pairs 20000] [--metadata <path>]
+                          [--source-last-modified <text>]
+          extract-seed-words --curated-lessons <path> --false-cognates <path>
+                             --dictionary-seed <path> --output <words.txt>
         """
             .trimIndent(),
     )
     exitProcess(1)
-}
-
-private fun resolveFile(path: String?): File? {
-    if (path == null) return null
-    val file = File(path)
-    if (file.isAbsolute) return file
-    val workingDir = System.getenv("BUILD_WORKING_DIRECTORY")
-    return if (workingDir != null) File(workingDir, path) else file
-}
-
-private fun parseCommandLineArgs(args: Array<String>): Map<String, String> {
-    val options = mutableMapOf<String, String>()
-    var i = 0
-    while (i < args.size) {
-        val arg = args[i]
-        if (arg.startsWith("--") && i + 1 < args.size && !args[i + 1].startsWith("--")) {
-            options[arg] = args[i + 1]
-            i += 2
-        } else {
-            i++
-        }
-    }
-    return options
 }

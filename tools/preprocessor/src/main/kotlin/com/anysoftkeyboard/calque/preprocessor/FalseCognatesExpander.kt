@@ -11,6 +11,18 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
+/** Result of expanding the false cognate seeds. */
+data class FalseCognateExpansion(
+    val rows: Int,
+    /**
+     * Seed lemmas that have no dictionary rows. They are still stored under their own lemma form,
+     * but not under any inflection, which usually means the lemma is too rare for the dictionary
+     * subset, or that the seed is keyed by an inflected form instead of the dictionary lemma
+     * (`embarazada` instead of `embarazado`).
+     */
+    val lemmasWithoutDictionaryRows: List<String>,
+)
+
 /**
  * Expands curated false cognate seeds across all conjugated and inflected forms in the dictionary.
  *
@@ -23,35 +35,48 @@ object FalseCognatesExpander {
      *
      * @return Count of false cognate entries inserted.
      */
-    fun expand(inputStream: InputStream, database: SeedDatabase): Int {
+    fun expand(inputStream: InputStream, database: SeedDatabase): Int =
+        expandWithReport(inputStream, database).rows
+
+    /** Like [expand], but also reports the seeds that found no dictionary rows. */
+    fun expandWithReport(inputStream: InputStream, database: SeedDatabase): FalseCognateExpansion {
         val seeds = parseSeeds(inputStream)
-        val rows = mutableListOf<FalseCognateRow>()
+        // One card per spelling: when two seeds claim the same spelling (fue = ser / ir) the seed
+        // of the spelling's primary reading wins, otherwise the first seed keeps it.
+        val rows = LinkedHashMap<String, FalseCognateRow>()
+        val withoutRows = mutableListOf<String>()
 
         for (seed in seeds) {
             val matchingSurfaces = database.querySurfacesForLemma(seed.lemma).toMutableSet()
+            if (matchingSurfaces.isEmpty()) withoutRows.add(seed.lemma)
             // Ensure the lowercased base lemma is always included
             matchingSurfaces.add(seed.lemma.lowercase(Locale.ROOT))
 
             for (surface in matchingSurfaces) {
-                rows.add(
-                    FalseCognateRow(
-                        surfaceForm = surface,
-                        lemma = seed.lemma,
-                        apparentEnglish = seed.apparentEnglish,
-                        actualEnglish = seed.actualEnglish,
-                        realSpanishForApparent = seed.realSpanishForApparent,
-                        severity = seed.severity,
-                        disambiguationTip = seed.disambiguationTip,
-                        exampleEs = seed.exampleEs,
-                        exampleEn = seed.exampleEn,
-                    ),
-                )
+                val row = cardFor(surface, seed)
+                val existing = rows[surface]
+                if (existing == null || database.queryDictionaryRow(surface)?.lemma == seed.lemma) {
+                    rows[surface] = row
+                }
             }
         }
 
-        database.insertFalseCognatesBatch(rows)
-        return rows.size
+        database.insertFalseCognatesBatch(rows.values)
+        return FalseCognateExpansion(rows.size, withoutRows)
     }
+
+    private fun cardFor(surface: String, seed: FalseCognateSeed) =
+        FalseCognateRow(
+            surfaceForm = surface,
+            lemma = seed.lemma,
+            apparentEnglish = seed.apparentEnglish,
+            actualEnglish = seed.actualEnglish,
+            realSpanishForApparent = seed.realSpanishForApparent,
+            severity = seed.severity,
+            disambiguationTip = seed.disambiguationTip,
+            exampleEs = seed.exampleEs,
+            exampleEn = seed.exampleEn,
+        )
 
     /** Parses the false cognates seed JSON stream into a list of [FalseCognateSeed] objects. */
     fun parseSeeds(inputStream: InputStream): List<FalseCognateSeed> {

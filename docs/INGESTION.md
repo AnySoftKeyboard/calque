@@ -46,6 +46,21 @@ FUNCTION process_kaikki_stream(jsonl_file, sublex_frequencies, db):
       )
 ```
 
+**Frequency.** A row's `frequency_rank` is the better (lower) of its lemma's SUBTLEX rank and the surface form's own rank. The lemma rank is what the Step 4 thresholds are tuned for; the surface rank only wins for frequent variants that Kaikki lists separately, such as `tu` (rank 31) next to `tuyo`.
+
+**Aliases.** Kaikki lists some very frequent words only as variants of another word (`tu`, `muy`, `buen` are "apocopic form of ..."; `dame`, `dime` are "imperative of ... combined with ..."). The lemma does not list them in its `forms`, so each becomes a row of its own: `lemma` is the target, `grammar_info` the variant's tags, and `english_gloss` Kaikki's description (with the target's gloss appended when Kaikki cut it off after a colon). A variant with no single-word target, such as the acronym `ONU`, is its own lemma.
+
+**Readings.** Words are often several things at once: `fue` is a form of *ser* and of *ir*, `como` an adverb and a form of *comer*, `padre` a noun and an informal adjective. Measured on the committed data, 23% of the 25,000 most frequent spellings (about half of all running text) have more than one part of speech. Every reading is kept, one row per (`surface_form`, `lemma`, `pos`), and `reading_order` numbers them per spelling (`0` = primary).
+- Two rows with the same key compete and the better stays: a lemma row (`grammar_info = "base"`) beats an inflected row, which beats a proper noun (`"proper noun"`); then the lower `frequency_rank` wins (a missing rank loses); on a tie the first row stays.
+- The order of the readings of a spelling is decided once, after every source has been read, by `finalizeReadings`: readings promoted by the curated seed or by an override first, then lemma rows, inflected forms, proper nouns, then rank, then part of speech and lemma. It never depends on the order rows were inserted in.
+- The curated `dictionary_seed.json` is applied after Kaikki: a row replaces the Kaikki row with the same key and becomes the primary reading; the Kaikki readings stay as alternatives.
+- `data/seeds/reading_overrides.json` promotes an existing reading (`{"surface_form", "pos", "lemma"?}`) for the spellings where the automatic order is wrong. It holds 69 entries chosen by reading the ambiguous spellings among the 900 most frequent words (`amigo`, `padre`, `sí`, `sé`, `mira`, `veces`, `creo`...). An override never invents a gloss, and `--strict-overrides` (set by the `seed_db` rule) fails the build when one matches no reading. Measured before overrides, the automatic primary was right for roughly two thirds of the common ambiguous words; add an entry when a common word has the wrong primary.
+- Noise is dropped: a proper noun that shares a spelling with a common word (`Amigo`, a surname), and a reading that only says "the masculine/feminine of another lemma" for a spelling that is a lemma itself (`padre` listed as a form of `madre`, `amigo` as `amigue` and `amigx`).
+
+**Proper nouns.** Kaikki has `Amigo` (a surname), `Bueno`, `Claro` and `Gracias` (a town) next to the words `amigo`, `bueno`, `claro` and `gracias`. Surface forms are lowercased, so they collide, and before this rule existed the capitalized entry won ties because uppercase sorts first: 167 of the 3,000 most frequent words resolved to a name. A lemma that starts with a capital letter is now a proper noun: it never hides a common word, is not flagged as a cognate and does not list its forms, but it is still stored when no common word has the same spelling (`madrid`).
+
+**Known limit: the reading is not chosen from the sentence.** The primary reading is the same wherever the word occurs, so `vino` is shown as *wine* even in "él vino ayer" (it came). The peek card lists the other readings ("Also: verb (venir): to come"), and the reader's clitic handling already accepts any verb reading, but picking the reading from the neighbouring words (an article before the word suggests a noun, a subject pronoun a verb) is not done. Because the alternatives are stored, a sentence-aware chooser can be added later without changing the data.
+
 ### Step 2: Algorithmic Cognate Detection
 Identifies whether a Spanish word and its English definition share a transparent root.
 
@@ -73,6 +88,12 @@ FUNCTION detect_cognate(spanish_word, english_gloss):
   RETURN FALSE
 ```
 
+**Implementation notes (audited against the pseudocode above).** `CognateDetector` follows the rule but is deliberately a little broader, and the tests (`CognateDetectorSpecTest`) pin each difference:
+- The suffix map has more pairs than the nine above: `osa`, `ica`, `cta`, `ble`, `ario`/`aria`, `ivo`/`iva`, `ido`/`ida`, `ura`, `or`, `ar`, `er`, `ir`, `izar`.
+- Every word of the gloss is tried (synonyms separated by `,` `;` `/`), not only the primary one, after dropping parenthetical notes and a leading `to` / `a` / `an` / `the`.
+- A stem that is exactly equal needs 2 letters (`ac` + `ción` / `ac` + `tion`), the fuzzy distance-1 rule needs 3. A 1-letter stem never matches.
+- Accents are stripped from the Spanish stem only.
+
 ### Step 3: False Cognate Inflection Expansion
 Takes the curated `false_cognates_seed.json` file (which defines lemmas and 4-Part Card metadata) and expands it across every matching inflection in the `dictionary` table.
 
@@ -86,6 +107,8 @@ FUNCTION expand_false_cognates(seed_json_file, db):
     FOR EACH surface IN matching_surfaces:
       db.insert_false_cognate(surface, seed)
 ```
+
+A seed whose `lemma` has no dictionary rows is still stored under its own lowercased form, and the preprocessor prints a warning naming it. Typical causes: the word is too rare for the dictionary subset (add it to the extractor's `--extra-words`), or the seed is keyed by an inflected form instead of the dictionary lemma (`embarazado`, not `embarazada`).
 
 ### Step 4: Sentence Scoring & Level Bucketing
 Scores bilingual sentences from Tatoeba to populate `curated_lessons`.
@@ -113,6 +136,8 @@ FUNCTION score_sentence(spanish_sentence, db):
 ```
 
 ---
+
+**Packing.** Tatoeba sentences are not stored one per lesson. The candidates (already filtered to single sentences made of words from the frequency list) are scored as above against the dictionary; a sentence with a word the dictionary does not know is skipped so that every shipped word resolves. Per level a fixed number of sentences is picked with a fixed hash of the Tatoeba id (an unbiased, reproducible sample), ordered from easiest to hardest and cut into lessons of 8, so the lessons of a level get harder as the learner goes on. A lesson's `content_json` is `{"sentences":[{"sentence_es", "translation_en", "tatoeba_spanish_id", "tatoeba_english_id", "score"}]}`; the interlinear gloss is generated at runtime, and the ids keep every sentence attributable (CC BY).
 
 ## Pipeline 2: On-Device Runtime Text Ingestion
 
