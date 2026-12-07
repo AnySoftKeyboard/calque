@@ -1,9 +1,15 @@
 package com.anysoftkeyboard.calque.ui.reader
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedTextField
@@ -18,7 +24,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import com.anysoftkeyboard.calque.R
+import com.anysoftkeyboard.calque.reader.CurriculumCatalog
+import com.anysoftkeyboard.calque.reader.GreetingConversation
+import com.anysoftkeyboard.calque.ui.theme.CalqueTheme
 
 @Composable
 internal fun ReaderCurriculum(
@@ -27,19 +37,66 @@ internal fun ReaderCurriculum(
     modifier: Modifier
 ) {
     var editorOpen by rememberSaveable { mutableStateOf(false) }
-    CurriculumScreen(
-        lessons = state.curriculumLessons,
-        onSelectLesson = { onEvent(ReaderUiEvent.SelectLesson(it)) },
-        onStartCustomText = { title, content ->
-            onEvent(ReaderUiEvent.StartRawText(title, content))
-        },
-        onPasteText = {
-            onEvent(ReaderUiEvent.ClearRawTextError)
-            editorOpen = true
-        },
-        modifier = modifier,
-        savedPassages = { SavedPassages(state, onEvent) },
-    )
+    var page by rememberSaveable { mutableStateOf(ReadPage.HOME) }
+    var practiceLevel by rememberSaveable { mutableStateOf<Int?>(null) }
+    val onBack = { page = if (page == ReadPage.PACKS) ReadPage.PRACTICE else ReadPage.HOME }
+    BackHandler(enabled = page != ReadPage.HOME && !editorOpen, onBack = onBack)
+    when (page) {
+        ReadPage.HOME ->
+            ReadHome(
+                state = state,
+                onStart = {
+                    if (state.lastReadingSource == null) {
+                        onEvent(
+                            ReaderUiEvent.StartRawText(
+                                CurriculumCatalog.SENTENCE_ZERO_TITLE,
+                                CurriculumCatalog.SENTENCE_ZERO_CONTENT,
+                            )
+                        )
+                    } else {
+                        onEvent(ReaderUiEvent.ResumeLastSession)
+                    }
+                },
+                onConversation = {
+                    onEvent(ReaderUiEvent.SelectLesson(GreetingConversation.lesson))
+                },
+                onPaste = {
+                    onEvent(ReaderUiEvent.ClearRawTextError)
+                    editorOpen = true
+                },
+                onBrowse = { page = it },
+                modifier = modifier,
+            )
+        ReadPage.SAVED ->
+            Column(
+                modifier
+                    .fillMaxSize()
+                    .background(CalqueTheme.colors.background)
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp)
+            ) {
+                TextButton(onClick = onBack) {
+                    Text(
+                        stringResource(R.string.read_back),
+                        color = CalqueTheme.colors.slateBlueAccent,
+                    )
+                }
+                SavedPassages(state, onEvent)
+            }
+        else ->
+            ReadCatalog(
+                state = state,
+                page = page,
+                level = practiceLevel,
+                onLevel = {
+                    practiceLevel = it
+                    page = ReadPage.PACKS
+                },
+                onLesson = { onEvent(ReaderUiEvent.SelectLesson(it)) },
+                onBack = onBack,
+                modifier = modifier,
+            )
+    }
     if (editorOpen) {
         val title = stringResource(R.string.paste_text_title)
         PasteTextDialog(

@@ -72,3 +72,28 @@ kt_jvm_test(
         "@maven//junit/junit",
     ],
 )
+
+kt_jvm_test(
+    name = "greeting_conversation_test",
+    size = "small",
+    srcs = ["src/test/kotlin/com/anysoftkeyboard/calque/reader/GreetingConversationTest.kt"],
+    test_class = "com.anysoftkeyboard.calque.reader.GreetingConversationTest",
+    deps = [
+        ":reader",
+        "//core/data",
+        "//core/linguistics",
+        "@maven//junit/junit",
+    ],
+)
+
+kt_jvm_test(
+    name = "curriculum_catalog_test",
+    size = "small",
+    srcs = ["src/test/kotlin/com/anysoftkeyboard/calque/reader/CurriculumCatalogTest.kt"],
+    test_class = "com.anysoftkeyboard.calque.reader.CurriculumCatalogTest",
+    deps = [
+        ":reader",
+        "//core/data",
+        "@maven//junit/junit",
+    ],
+)

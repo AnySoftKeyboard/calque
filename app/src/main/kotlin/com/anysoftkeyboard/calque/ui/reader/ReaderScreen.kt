@@ -59,6 +59,15 @@ fun ReaderScreen(
                                 onSpeak = { viewModel.onEvent(ReaderUiEvent.ListenToSentence(it)) },
                             )
                         },
+                        replyExerciseSlot = {
+                            activeSession.replyExercise?.let { exercise ->
+                                ReplyExerciseCard(
+                                    activeSession = activeSession,
+                                    exercise = exercise,
+                                    onEvent = viewModel::onEvent,
+                                )
+                            }
+                        },
                     )
 
                     if (activeInspection != null) {

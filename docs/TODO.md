@@ -396,14 +396,15 @@ Engines exist (see section 0); remaining spec gaps:
 ## 4. UI (docs/PAGES_AND_FLOWS.md, docs/DESIGN.md)
 
 ### 4.1 Read tab: curriculum path and landing
-- [~] Curriculum list exists. Remaining:
+- [x] Compact Read home: Start here / Continue card (Sentence Zero on first visit), Everyday
+      Conversations ("Say hello and check in" dialogue + offline reply exercise), Guided lessons,
+      Sentence practice level browser for the 48 Tatoeba packs, Paste Text, and Saved Passages.
+- [~] Remaining curriculum & progression items:
   - [ ] Header with current progression tier (e.g. "Phase 1: Single-Sentence Decoding").
-  - [ ] Quick-resume card for the last active lesson.
-  - [ ] Lessons grouped by syntactic milestone (Modules 0.0 to 1.0+) with completion state.
+  - [ ] Persist quick-resume card and per-lesson completion state across app restarts in `user.db`
+        (needs a new table and a migration, see 1.5; currently tracks last opened source in session).
   - [ ] First-launch flow: land directly on Module 0.0 (Flow 1), swipeable cognate cards and the
         vowel soundboard.
-- [ ] Persist per-lesson progress (completed sentences / completed flag) in `user.db`
-      (needs a new table and a migration, see 1.5).
 
 ### 4.2 Custom text / paste flow (Flow 3)
 - [x] Paste Text on Read opens a Spanish passage in the offline reader, with loading and retry.

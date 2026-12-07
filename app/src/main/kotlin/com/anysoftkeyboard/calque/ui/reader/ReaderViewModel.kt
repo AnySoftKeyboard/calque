@@ -6,6 +6,7 @@ import com.anysoftkeyboard.calque.data.models.CuratedLesson
 import com.anysoftkeyboard.calque.data.models.UserCustomText
 import com.anysoftkeyboard.calque.di.AppContainer
 import com.anysoftkeyboard.calque.linguistics.UserWordStatus
+import com.anysoftkeyboard.calque.reader.GreetingConversation
 import com.anysoftkeyboard.calque.reader.PronunciationService
 import com.anysoftkeyboard.calque.reader.ReaderMode
 import com.anysoftkeyboard.calque.reader.ReadingSource
@@ -52,6 +53,7 @@ class ReaderViewModel(
         when (event) {
             is ReaderUiEvent.SelectLesson -> startCuratedLesson(event.lesson)
             is ReaderUiEvent.SelectLessonById -> startCuratedLessonById(event.lessonId)
+            ReaderUiEvent.ResumeLastSession -> resumeLastSession()
             is ReaderUiEvent.StartRawText -> startRawText(event.title, event.content, event.save)
             is ReaderUiEvent.OpenSavedPassage ->
                 openPassage(ReadingSource.CustomText(event.passage), event.passage.title)
@@ -75,6 +77,10 @@ class ReaderViewModel(
                         ?.textEs,
                     event.speed
                 )
+            is ReaderUiEvent.ListenToText -> listen(event.text, event.speed)
+            is ReaderUiEvent.SelectReplyOption -> selectReplyOption(event.optionId)
+            is ReaderUiEvent.UpdateCustomReply -> updateCustomReply(event.text)
+            ReaderUiEvent.SubmitCustomReply -> submitCustomReply()
             is ReaderUiEvent.ToggleInterlinear -> toggleInterlinear()
             is ReaderUiEvent.ToggleTranslation -> toggleTranslation()
             is ReaderUiEvent.SetMirrorHeld -> setMirrorHeld(event.held)
@@ -140,9 +146,11 @@ class ReaderViewModel(
                             title = sessionState.title,
                             source = source,
                             sentences = sessionState.sentences,
+                            replyExercise = GreetingConversation.exerciseFor(lesson.lessonId),
                         ),
                     isLoading = false,
                     errorMessage = null,
+                    lastReadingSource = source,
                 )
             }
         }
@@ -201,6 +209,7 @@ class ReaderViewModel(
                             ),
                         openingRawText = false,
                         errorMessage = null,
+                        lastReadingSource = readingSource,
                     )
                 }
             } catch (exception: CancellationException) {
@@ -461,6 +470,59 @@ class ReaderViewModel(
                     }
                 state.copy(activeSession = curr.copy(activeInspection = updatedInsp))
             }
+        }
+    }
+
+    private fun resumeLastSession() {
+        when (val source = _uiState.value.lastReadingSource) {
+            is ReadingSource.Curated -> startCuratedLesson(source.lesson)
+            is ReadingSource.CustomText -> openPassage(source, source.customText.title)
+            is ReadingSource.RawText -> openPassage(source, source.title)
+            null -> Unit
+        }
+    }
+
+    private fun selectReplyOption(optionId: String) {
+        _uiState.update { state ->
+            val active = state.activeSession ?: return@update state
+            val evaluation = active.replyExercise?.selectOption(optionId) ?: return@update state
+            state.copy(
+                activeSession =
+                    active.copy(
+                        selectedReplyId = optionId,
+                        replyEvaluation = evaluation,
+                    ),
+            )
+        }
+    }
+
+    private fun updateCustomReply(text: String) {
+        _uiState.update { state ->
+            val active = state.activeSession ?: return@update state
+            state.copy(
+                activeSession =
+                    active.copy(
+                        customReplyText = text,
+                        selectedReplyId = null,
+                        replyEvaluation = null,
+                    ),
+            )
+        }
+    }
+
+    private fun submitCustomReply() {
+        _uiState.update { state ->
+            val active = state.activeSession ?: return@update state
+            val evaluation =
+                active.replyExercise?.evaluateCustomReply(active.customReplyText)
+                    ?: return@update state
+            state.copy(
+                activeSession =
+                    active.copy(
+                        selectedReplyId = null,
+                        replyEvaluation = evaluation,
+                    ),
+            )
         }
     }
 }
