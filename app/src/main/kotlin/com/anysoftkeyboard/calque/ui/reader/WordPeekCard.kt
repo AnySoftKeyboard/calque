@@ -32,6 +32,7 @@ fun WordPeekCard(
     onToggleStar: (String) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    pronunciationControls: @Composable () -> Unit = {},
 ) {
     val colors = CalqueTheme.colors
 
@@ -96,6 +97,8 @@ fun WordPeekCard(
             }
 
             Spacer(modifier = Modifier.height(8.dp))
+
+            pronunciationControls()
 
             // Gloss Row
             val gloss = inspection.englishGloss ?: "—"

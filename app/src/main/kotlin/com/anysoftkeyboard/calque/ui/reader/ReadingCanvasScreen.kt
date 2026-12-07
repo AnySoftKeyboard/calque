@@ -26,10 +26,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.anysoftkeyboard.calque.R
 import com.anysoftkeyboard.calque.linguistics.TokenSpan
 import com.anysoftkeyboard.calque.ui.theme.CalqueTheme
 
@@ -45,6 +47,8 @@ fun ReadingCanvasScreen(
     onNextSentence: () -> Unit,
     onCloseSession: () -> Unit,
     modifier: Modifier = Modifier,
+    pronunciationControls: @Composable () -> Unit = {},
+    replyExerciseSlot: @Composable () -> Unit = {},
 ) {
     val colors = CalqueTheme.colors
     val currentSentence = activeSession.currentSentence
@@ -87,6 +91,8 @@ fun ReadingCanvasScreen(
             }
 
             if (currentSentence != null) {
+                if (!activeSession.isCompleted) pronunciationControls()
+
                 // Tokens Card
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -152,116 +158,140 @@ fun ReadingCanvasScreen(
                     )
                 }
             } else if (activeSession.isCompleted) {
-                // Completion Card
+                // Completion & optional reply exercise
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(
-                        text = "🎉 Lesson Completed!",
-                        fontSize = 20.sp,
-                        fontFamily = FontFamily.Serif,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.cognateEmerald,
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Button(onClick = { onCloseSession() }) { Text(text = "Return to Curriculum") }
+                    val completedText =
+                        if (
+                            activeSession.replyExercise != null &&
+                                activeSession.replyEvaluation?.accepted == true
+                        ) {
+                            stringResource(R.string.read_conversation_completed)
+                        } else {
+                            stringResource(R.string.read_lesson_completed)
+                        }
+                    if (
+                        activeSession.replyExercise == null ||
+                            activeSession.replyEvaluation?.accepted == true
+                    ) {
+                        Text(
+                            text = "🎉 $completedText",
+                            fontSize = 20.sp,
+                            fontFamily = FontFamily.Serif,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.cognateEmerald,
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                    }
+                    if (activeSession.replyExercise != null) {
+                        replyExerciseSlot()
+                        Spacer(modifier = Modifier.height(16.dp))
+                    }
+                    Button(onClick = { onCloseSession() }) {
+                        Text(text = stringResource(R.string.read_return_home))
+                    }
                 }
             }
         }
 
-        // Action Bar at bottom
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = colors.surface,
-            tonalElevation = 4.dp,
-            shadowElevation = 8.dp,
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+        // Action Bar at bottom (hidden once session completes so reply exercises have full room)
+        if (!activeSession.isCompleted)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = colors.surface,
+                tonalElevation = 4.dp,
+                shadowElevation = 8.dp,
             ) {
-                Box(
-                    modifier =
-                        Modifier.weight(1f)
-                            .clickable { onToggleInterlinear() }
-                            .padding(vertical = 8.dp),
-                    contentAlignment = Alignment.Center,
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = "👁 Gloss",
-                        fontSize = 14.sp,
-                        color =
-                            if (activeSession.showInterlinear) colors.slateBlueAccent
-                            else colors.textPrimary,
-                        fontWeight =
-                            if (activeSession.showInterlinear) FontWeight.Bold
-                            else FontWeight.Normal,
-                    )
-                }
+                    Box(
+                        modifier =
+                            Modifier.weight(1f)
+                                .clickable { onToggleInterlinear() }
+                                .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "👁 Gloss",
+                            fontSize = 14.sp,
+                            color =
+                                if (activeSession.showInterlinear) colors.slateBlueAccent
+                                else colors.textPrimary,
+                            fontWeight =
+                                if (activeSession.showInterlinear) FontWeight.Bold
+                                else FontWeight.Normal,
+                        )
+                    }
 
-                Box(
-                    modifier =
-                        Modifier.weight(1f)
-                            .clickable { onToggleTranslation() }
-                            .padding(vertical = 8.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "📝 Translate",
-                        fontSize = 14.sp,
-                        color =
-                            if (activeSession.showTranslation) colors.slateBlueAccent
-                            else colors.textPrimary,
-                        fontWeight =
-                            if (activeSession.showTranslation) FontWeight.Bold
-                            else FontWeight.Normal,
-                    )
-                }
+                    Box(
+                        modifier =
+                            Modifier.weight(1f)
+                                .clickable { onToggleTranslation() }
+                                .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "📝 Translate",
+                            fontSize = 14.sp,
+                            color =
+                                if (activeSession.showTranslation) colors.slateBlueAccent
+                                else colors.textPrimary,
+                            fontWeight =
+                                if (activeSession.showTranslation) FontWeight.Bold
+                                else FontWeight.Normal,
+                        )
+                    }
 
-                Box(
-                    modifier =
-                        Modifier.weight(1f)
-                            .pointerInput(Unit) {
-                                detectTapGestures(
-                                    onPress = {
-                                        onMirrorHeldChange(true)
-                                        try {
-                                            tryAwaitRelease()
-                                        } finally {
-                                            onMirrorHeldChange(false)
-                                        }
-                                    },
-                                )
-                            }
-                            .padding(vertical = 8.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "🪞 Hold for Calque",
-                        fontSize = 14.sp,
-                        color =
-                            if (activeSession.isMirrorHeld) colors.slateBlueAccent
-                            else colors.textPrimary,
-                        fontWeight =
-                            if (activeSession.isMirrorHeld) FontWeight.Bold else FontWeight.Normal,
-                    )
-                }
+                    Box(
+                        modifier =
+                            Modifier.weight(1f)
+                                .pointerInput(Unit) {
+                                    detectTapGestures(
+                                        onPress = {
+                                            onMirrorHeldChange(true)
+                                            try {
+                                                tryAwaitRelease()
+                                            } finally {
+                                                onMirrorHeldChange(false)
+                                            }
+                                        },
+                                    )
+                                }
+                                .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "🪞 Hold for Calque",
+                            fontSize = 14.sp,
+                            color =
+                                if (activeSession.isMirrorHeld) colors.slateBlueAccent
+                                else colors.textPrimary,
+                            fontWeight =
+                                if (activeSession.isMirrorHeld) FontWeight.Bold
+                                else FontWeight.Normal,
+                        )
+                    }
 
-                Box(
-                    modifier =
-                        Modifier.weight(1f).clickable { onNextSentence() }.padding(vertical = 8.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "Next ➔",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.slateBlueAccent,
-                    )
+                    Box(
+                        modifier =
+                            Modifier.weight(1f)
+                                .clickable { onNextSentence() }
+                                .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "Next ➔",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.slateBlueAccent,
+                        )
+                    }
                 }
             }
-        }
     }
 }
 

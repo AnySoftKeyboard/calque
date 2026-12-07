@@ -3,11 +3,16 @@ package com.anysoftkeyboard.calque.ui.reader
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anysoftkeyboard.calque.data.models.CuratedLesson
+import com.anysoftkeyboard.calque.data.models.UserCustomText
 import com.anysoftkeyboard.calque.di.AppContainer
 import com.anysoftkeyboard.calque.linguistics.UserWordStatus
+import com.anysoftkeyboard.calque.reader.GreetingConversation
+import com.anysoftkeyboard.calque.reader.PronunciationService
 import com.anysoftkeyboard.calque.reader.ReaderMode
 import com.anysoftkeyboard.calque.reader.ReadingSource
+import com.anysoftkeyboard.calque.reader.SpeechSpeed
 import com.anysoftkeyboard.calque.reader.TokenInspector
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -29,6 +34,7 @@ class ReaderViewModel(
     private val appContainer: AppContainer,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val pronunciation: PronunciationService? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ReaderUiState(isLoading = true))
@@ -36,6 +42,8 @@ class ReaderViewModel(
 
     /** In-flight token inspection; cancelled whenever the selection or sentence changes. */
     private var inspectionJob: Job? = null
+    private var pronunciationJob: Job? = null
+    private var passagesJob: Job? = null
 
     init {
         loadCurriculum()
@@ -45,13 +53,34 @@ class ReaderViewModel(
         when (event) {
             is ReaderUiEvent.SelectLesson -> startCuratedLesson(event.lesson)
             is ReaderUiEvent.SelectLessonById -> startCuratedLessonById(event.lessonId)
-            is ReaderUiEvent.StartRawText -> startRawText(event.title, event.content)
+            ReaderUiEvent.ResumeLastSession -> resumeLastSession()
+            is ReaderUiEvent.StartRawText -> startRawText(event.title, event.content, event.save)
+            is ReaderUiEvent.OpenSavedPassage ->
+                openPassage(ReadingSource.CustomText(event.passage), event.passage.title)
+            is ReaderUiEvent.DeleteSavedPassage -> deletePassage(event.textId)
+            ReaderUiEvent.RefreshSavedPassages -> refreshSavedPassages()
+            ReaderUiEvent.ClearRawTextError ->
+                _uiState.update { it.copy(rawTextOpenFailed = false) }
             is ReaderUiEvent.NextSentence -> nextSentence()
             is ReaderUiEvent.PreviousSentence -> previousSentence()
             is ReaderUiEvent.JumpToSentence -> jumpToSentence(event.index)
             is ReaderUiEvent.SetReaderMode -> setReaderMode(event.mode)
             is ReaderUiEvent.SelectToken -> selectToken(event.tokenIndex)
             is ReaderUiEvent.ClearSelection -> clearSelection()
+            is ReaderUiEvent.ListenToWord ->
+                listen(uiState.value.activeSession?.activeInspection?.tokenSpan?.text, event.speed)
+            is ReaderUiEvent.ListenToSentence ->
+                listen(
+                    uiState.value.activeSession
+                        ?.takeUnless { it.isCompleted }
+                        ?.currentSentence
+                        ?.textEs,
+                    event.speed
+                )
+            is ReaderUiEvent.ListenToText -> listen(event.text, event.speed)
+            is ReaderUiEvent.SelectReplyOption -> selectReplyOption(event.optionId)
+            is ReaderUiEvent.UpdateCustomReply -> updateCustomReply(event.text)
+            ReaderUiEvent.SubmitCustomReply -> submitCustomReply()
             is ReaderUiEvent.ToggleInterlinear -> toggleInterlinear()
             is ReaderUiEvent.ToggleTranslation -> toggleTranslation()
             is ReaderUiEvent.SetMirrorHeld -> setMirrorHeld(event.held)
@@ -62,7 +91,31 @@ class ReaderViewModel(
         }
     }
 
+    private fun listen(text: String?, speed: SpeechSpeed) {
+        if (text.isNullOrBlank()) return
+        val service = pronunciation ?: return
+        stopPronunciation()
+        pronunciationJob =
+            viewModelScope.launch {
+                val result = service.speak(text, speed)
+                _uiState.update { it.copy(pronunciationResult = result) }
+            }
+    }
+
+    fun stopPronunciation() {
+        pronunciationJob?.cancel()
+        pronunciationJob = null
+        pronunciation?.stop()
+        _uiState.update { it.copy(pronunciationResult = null) }
+    }
+
+    override fun onCleared() {
+        pronunciation?.close()
+        super.onCleared()
+    }
+
     fun loadCurriculum() {
+        refreshSavedPassages()
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
             val lessons =
@@ -78,6 +131,7 @@ class ReaderViewModel(
     }
 
     fun startCuratedLesson(lesson: CuratedLesson) {
+        if (_uiState.value.openingRawText) return
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
             val source = ReadingSource.Curated(lesson)
@@ -92,9 +146,11 @@ class ReaderViewModel(
                             title = sessionState.title,
                             source = source,
                             sentences = sessionState.sentences,
+                            replyExercise = GreetingConversation.exerciseFor(lesson.lessonId),
                         ),
                     isLoading = false,
                     errorMessage = null,
+                    lastReadingSource = source,
                 )
             }
         }
@@ -114,30 +170,107 @@ class ReaderViewModel(
         }
     }
 
-    fun startRawText(title: String, content: String) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
-            val source = ReadingSource.RawText(title = title, content = content)
-            val session =
-                withContext(defaultDispatcher) { appContainer.createReaderSession(source) }
-            val sessionState = session.state
-            _uiState.update {
-                it.copy(
-                    currentTab = ReaderTab.ACTIVE_SESSION,
-                    activeSession =
-                        ActiveSessionUiState(
-                            title = title,
-                            source = source,
-                            sentences = sessionState.sentences,
-                        ),
-                    isLoading = false,
-                    errorMessage = null,
+    fun startRawText(title: String, content: String, save: Boolean = false) {
+        val text = content.trim()
+        if (text.isEmpty()) return
+        val source =
+            if (save) {
+                ReadingSource.CustomText(
+                    UserCustomText(
+                        title = title,
+                        originalSpanish = text,
+                        createdTimestamp = System.currentTimeMillis()
+                    )
                 )
+            } else {
+                ReadingSource.RawText(title = title, content = text)
+            }
+        openPassage(source, title)
+    }
+
+    private fun openPassage(source: ReadingSource, title: String) {
+        if (_uiState.value.openingRawText || _uiState.value.deletingPassage) return
+        _uiState.update { it.copy(openingRawText = true, rawTextOpenFailed = false) }
+        viewModelScope.launch {
+            try {
+                val session =
+                    withContext(defaultDispatcher) { appContainer.createReaderSession(source) }
+                val sentences = session.state.sentences
+                check(sentences.isNotEmpty()) { "Passage yielded no sentences" }
+                val readingSource = persistNewPassage(source)
+                _uiState.update {
+                    it.copy(
+                        currentTab = ReaderTab.ACTIVE_SESSION,
+                        activeSession =
+                            ActiveSessionUiState(
+                                title = title,
+                                source = readingSource,
+                                sentences = sentences
+                            ),
+                        openingRawText = false,
+                        errorMessage = null,
+                        lastReadingSource = readingSource,
+                    )
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: Exception) {
+                _uiState.update { it.copy(openingRawText = false, rawTextOpenFailed = true) }
+            }
+        }
+    }
+
+    private suspend fun persistNewPassage(source: ReadingSource): ReadingSource {
+        val text = (source as? ReadingSource.CustomText)?.customText ?: return source
+        if (text.textId != 0L) return source
+        val id = withContext(ioDispatcher) { appContainer.userCustomTextRepository.insert(text) }
+        check(id > 0L) { "Passage insert did not return an ID" }
+        return ReadingSource.CustomText(text.copy(textId = id))
+    }
+
+    private fun refreshSavedPassages() {
+        if (_uiState.value.deletingPassage) return
+        passagesJob?.cancel()
+        passagesJob =
+            viewModelScope.launch {
+                try {
+                    val passages =
+                        withContext(ioDispatcher) { appContainer.userCustomTextRepository.getAll() }
+                    _uiState.update {
+                        it.copy(savedPassages = passages, savedPassagesFailed = false)
+                    }
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (_: Exception) {
+                    _uiState.update { it.copy(savedPassagesFailed = true) }
+                }
+            }
+    }
+
+    private fun deletePassage(textId: Long) {
+        if (_uiState.value.deletingPassage || _uiState.value.openingRawText) return
+        passagesJob?.cancel()
+        _uiState.update { it.copy(deletingPassage = true, savedPassagesFailed = false) }
+        viewModelScope.launch {
+            try {
+                withContext(ioDispatcher) { appContainer.userCustomTextRepository.delete(textId) }
+                _uiState.update { state ->
+                    state.copy(
+                        savedPassages = state.savedPassages.filterNot { it.textId == textId }
+                    )
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: Exception) {
+                _uiState.update { it.copy(savedPassagesFailed = true) }
+            } finally {
+                _uiState.update { it.copy(deletingPassage = false) }
             }
         }
     }
 
     fun closeSession() {
+        stopPronunciation()
         inspectionJob?.cancel()
         _uiState.update {
             it.copy(currentTab = ReaderTab.CURRICULUM, activeSession = null, errorMessage = null)
@@ -146,6 +279,7 @@ class ReaderViewModel(
     }
 
     fun nextSentence() {
+        stopPronunciation()
         inspectionJob?.cancel()
         _uiState.update { state ->
             val active = state.activeSession ?: return@update state
@@ -170,6 +304,7 @@ class ReaderViewModel(
     }
 
     fun previousSentence() {
+        stopPronunciation()
         inspectionJob?.cancel()
         _uiState.update { state ->
             val active = state.activeSession ?: return@update state
@@ -190,6 +325,7 @@ class ReaderViewModel(
     }
 
     fun jumpToSentence(index: Int) {
+        stopPronunciation()
         inspectionJob?.cancel()
         _uiState.update { state ->
             val active = state.activeSession ?: return@update state
@@ -239,6 +375,7 @@ class ReaderViewModel(
     }
 
     fun selectToken(tokenIndex: Int) {
+        stopPronunciation()
         val active = _uiState.value.activeSession ?: return
         if (active.selectedTokenIndex == tokenIndex) {
             clearSelection()
@@ -273,6 +410,7 @@ class ReaderViewModel(
     }
 
     fun clearSelection() {
+        stopPronunciation()
         inspectionJob?.cancel()
         _uiState.update { state ->
             val active = state.activeSession ?: return@update state
@@ -332,6 +470,59 @@ class ReaderViewModel(
                     }
                 state.copy(activeSession = curr.copy(activeInspection = updatedInsp))
             }
+        }
+    }
+
+    private fun resumeLastSession() {
+        when (val source = _uiState.value.lastReadingSource) {
+            is ReadingSource.Curated -> startCuratedLesson(source.lesson)
+            is ReadingSource.CustomText -> openPassage(source, source.customText.title)
+            is ReadingSource.RawText -> openPassage(source, source.title)
+            null -> Unit
+        }
+    }
+
+    private fun selectReplyOption(optionId: String) {
+        _uiState.update { state ->
+            val active = state.activeSession ?: return@update state
+            val evaluation = active.replyExercise?.selectOption(optionId) ?: return@update state
+            state.copy(
+                activeSession =
+                    active.copy(
+                        selectedReplyId = optionId,
+                        replyEvaluation = evaluation,
+                    ),
+            )
+        }
+    }
+
+    private fun updateCustomReply(text: String) {
+        _uiState.update { state ->
+            val active = state.activeSession ?: return@update state
+            state.copy(
+                activeSession =
+                    active.copy(
+                        customReplyText = text,
+                        selectedReplyId = null,
+                        replyEvaluation = null,
+                    ),
+            )
+        }
+    }
+
+    private fun submitCustomReply() {
+        _uiState.update { state ->
+            val active = state.activeSession ?: return@update state
+            val evaluation =
+                active.replyExercise?.evaluateCustomReply(active.customReplyText)
+                    ?: return@update state
+            state.copy(
+                activeSession =
+                    active.copy(
+                        selectedReplyId = null,
+                        replyEvaluation = evaluation,
+                    ),
+            )
         }
     }
 }

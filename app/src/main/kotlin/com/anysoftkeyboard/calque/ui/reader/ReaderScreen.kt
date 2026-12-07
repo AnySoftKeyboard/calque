@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -19,18 +20,10 @@ fun ReaderScreen(
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    DisposableEffect(viewModel) { onDispose { viewModel.stopPronunciation() } }
 
     when (uiState.currentTab) {
-        ReaderTab.CURRICULUM -> {
-            CurriculumScreen(
-                lessons = uiState.curriculumLessons,
-                onSelectLesson = { viewModel.onEvent(ReaderUiEvent.SelectLesson(it)) },
-                onStartCustomText = { title, content ->
-                    viewModel.onEvent(ReaderUiEvent.StartRawText(title, content))
-                },
-                modifier = modifier,
-            )
-        }
+        ReaderTab.CURRICULUM -> ReaderCurriculum(uiState, viewModel::onEvent, modifier)
         ReaderTab.ACTIVE_SESSION -> {
             val activeSession = uiState.activeSession
             if (activeSession != null) {
@@ -58,6 +51,23 @@ fun ReaderScreen(
                         onNextSentence = { viewModel.onEvent(ReaderUiEvent.NextSentence) },
                         onCloseSession = { viewModel.onEvent(ReaderUiEvent.CloseSession) },
                         modifier = Modifier.fillMaxSize(),
+                        pronunciationControls = {
+                            PronunciationControls(
+                                word = false,
+                                result =
+                                    uiState.pronunciationResult.takeIf { activeInspection == null },
+                                onSpeak = { viewModel.onEvent(ReaderUiEvent.ListenToSentence(it)) },
+                            )
+                        },
+                        replyExerciseSlot = {
+                            activeSession.replyExercise?.let { exercise ->
+                                ReplyExerciseCard(
+                                    activeSession = activeSession,
+                                    exercise = exercise,
+                                    onEvent = viewModel::onEvent,
+                                )
+                            }
+                        },
                     )
 
                     if (activeInspection != null) {
@@ -68,6 +78,13 @@ fun ReaderScreen(
                             },
                             onDismiss = { viewModel.onEvent(ReaderUiEvent.ClearSelection) },
                             modifier = Modifier.align(Alignment.BottomCenter),
+                            pronunciationControls = {
+                                PronunciationControls(
+                                    word = true,
+                                    result = uiState.pronunciationResult,
+                                    onSpeak = { viewModel.onEvent(ReaderUiEvent.ListenToWord(it)) },
+                                )
+                            },
                         )
                     }
                 }

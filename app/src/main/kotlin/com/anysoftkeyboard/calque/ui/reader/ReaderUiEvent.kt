@@ -1,8 +1,10 @@
 package com.anysoftkeyboard.calque.ui.reader
 
 import com.anysoftkeyboard.calque.data.models.CuratedLesson
+import com.anysoftkeyboard.calque.data.models.UserCustomText
 import com.anysoftkeyboard.calque.linguistics.UserWordStatus
 import com.anysoftkeyboard.calque.reader.ReaderMode
+import com.anysoftkeyboard.calque.reader.SpeechSpeed
 
 /** Sealed interface representing user intents for the Reader screen. */
 sealed interface ReaderUiEvent {
@@ -12,8 +14,20 @@ sealed interface ReaderUiEvent {
     /** Selects and starts a curated lesson by its identifier. */
     data class SelectLessonById(val lessonId: String) : ReaderUiEvent
 
+    /** Resumes the most recently opened reading source. */
+    data object ResumeLastSession : ReaderUiEvent
+
     /** Starts an ad-hoc reading session from pasted/raw text. */
-    data class StartRawText(val title: String, val content: String) : ReaderUiEvent
+    data class StartRawText(val title: String, val content: String, val save: Boolean = false) :
+        ReaderUiEvent
+
+    data class OpenSavedPassage(val passage: UserCustomText) : ReaderUiEvent
+
+    data class DeleteSavedPassage(val textId: Long) : ReaderUiEvent
+
+    data object RefreshSavedPassages : ReaderUiEvent
+
+    data object ClearRawTextError : ReaderUiEvent
 
     /** Advances to the next sentence in the active session. */
     data object NextSentence : ReaderUiEvent
@@ -32,6 +46,19 @@ sealed interface ReaderUiEvent {
 
     /** Dismisses the active word peek sheet. */
     data object ClearSelection : ReaderUiEvent
+
+    data class ListenToWord(val speed: SpeechSpeed) : ReaderUiEvent
+
+    data class ListenToSentence(val speed: SpeechSpeed) : ReaderUiEvent
+
+    data class ListenToText(val text: String, val speed: SpeechSpeed = SpeechSpeed.NORMAL) :
+        ReaderUiEvent
+
+    data class SelectReplyOption(val optionId: String) : ReaderUiEvent
+
+    data class UpdateCustomReply(val text: String) : ReaderUiEvent
+
+    data object SubmitCustomReply : ReaderUiEvent
 
     /** Toggles the interlinear literal gloss scaffolding. */
     data object ToggleInterlinear : ReaderUiEvent

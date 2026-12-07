@@ -1,6 +1,5 @@
 package com.anysoftkeyboard.calque.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -32,11 +32,17 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.anysoftkeyboard.calque.R
+import com.anysoftkeyboard.calque.audio.AndroidPronunciationService
 import com.anysoftkeyboard.calque.di.AppContainer
 import com.anysoftkeyboard.calque.ui.nav.NavDestination
 import com.anysoftkeyboard.calque.ui.reader.ReaderScreen
+import com.anysoftkeyboard.calque.ui.reader.ReaderUiEvent
 import com.anysoftkeyboard.calque.ui.reader.ReaderViewModel
 import com.anysoftkeyboard.calque.ui.theme.CalqueTheme
+import com.anysoftkeyboard.calque.ui.toolbox.ToolboxScreen
+import com.anysoftkeyboard.calque.ui.toolbox.ToolboxViewModel
+import com.anysoftkeyboard.calque.ui.vault.VaultScreen
+import com.anysoftkeyboard.calque.ui.vault.VaultViewModel
 
 /** Primary top-level navigation shell for Calque. */
 @Composable
@@ -48,8 +54,19 @@ fun CalqueApp(
     var currentDestination by remember { mutableStateOf(navManager.currentDestination) }
     // Owned by the ViewModelStore so reader state survives configuration changes and its scope
     // is cancelled in onCleared().
+    val applicationContext = LocalContext.current.applicationContext
     val readerViewModel: ReaderViewModel =
-        viewModel(factory = viewModelFactory { initializer { ReaderViewModel(appContainer) } })
+        viewModel(
+            factory =
+                viewModelFactory {
+                    initializer {
+                        ReaderViewModel(
+                            appContainer,
+                            pronunciation = AndroidPronunciationService(applicationContext)
+                        )
+                    }
+                }
+        )
     val colors = CalqueTheme.colors
 
     DisposableEffect(navManager) {
@@ -66,7 +83,12 @@ fun CalqueApp(
         bottomBar = {
             BottomNavBar(
                 currentDestination = currentDestination,
-                onSelectDestination = { navManager.navigateTo(it) },
+                onSelectDestination = { destination ->
+                    if (destination == NavDestination.VAULT) {
+                        readerViewModel.onEvent(ReaderUiEvent.ClearSelection)
+                    }
+                    navManager.navigateTo(destination)
+                },
             )
         },
     ) { innerPadding ->
@@ -78,20 +100,31 @@ fun CalqueApp(
                     ReaderScreen(viewModel = readerViewModel)
                 }
                 NavDestination.TOOLBOX -> {
-                    PlaceholderScreen(
-                        content =
-                            "Toolbox Toys:\n\n" +
-                                "• False Friend Radar\n" +
-                                "• Word Transformer\n" +
-                                "• Tense Shifter\n" +
-                                "• Number Odometer\n" +
-                                "• Clitic Surgery",
-                    )
+                    val toolboxViewModel: ToolboxViewModel =
+                        viewModel(
+                            factory =
+                                viewModelFactory {
+                                    initializer {
+                                        ToolboxViewModel(
+                                            appContainer.omniBarEngine,
+                                            AndroidPronunciationService(applicationContext)
+                                        )
+                                    }
+                                }
+                        )
+                    ToolboxScreen(toolboxViewModel)
                 }
                 NavDestination.VAULT -> {
-                    PlaceholderScreen(
-                        content = "Vault:\n\nSaved words and custom texts will appear here.",
-                    )
+                    val vaultViewModel: VaultViewModel =
+                        viewModel(
+                            factory =
+                                viewModelFactory {
+                                    initializer {
+                                        VaultViewModel(appContainer.userWordStateRepository)
+                                    }
+                                }
+                        )
+                    VaultScreen(vaultViewModel)
                 }
             }
         }
@@ -175,22 +208,5 @@ private fun BottomNavBar(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun PlaceholderScreen(content: String) {
-    val colors = CalqueTheme.colors
-
-    Box(
-        modifier = Modifier.fillMaxSize().background(colors.background).padding(24.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = content,
-            fontSize = 16.sp,
-            fontFamily = FontFamily.Serif,
-            color = colors.textPrimary,
-        )
     }
 }

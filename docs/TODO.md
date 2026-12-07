@@ -382,10 +382,11 @@ Engines exist (see section 0); remaining spec gaps:
 - [ ] Fake LLM service for unit tests; malformed-JSON and fenced-output test cases.
 
 ### 3.2 Text-to-speech
-- [ ] `PronunciationService` interface (core) + `android.speech.tts.TextToSpeech` implementation
-      (app) for offline `es-ES` / `es-MX`; slow and normal rates.
-- [ ] Handle missing voice data: detect and show an unobtrusive "voice not installed" state.
-- [ ] Lifecycle: init lazily, release in `onCleared()` / application scope.
+- [x] `PronunciationService` uses Android `TextToSpeech` for offline `es-ES` / `es-MX`.
+      Prefer `es-MX` on Mexican Spanish devices and `es-ES` otherwise. Use normal (1×) and slow
+      (0.75×) speech rates for words and sentences.
+- [x] Show a message if no supported offline Spanish voice is installed.
+- [x] Initialize on first playback and release when the reader ViewModel is cleared.
 
 ### 3.3 Offline guarantee
 - [ ] Add a test/CI check that the merged manifest has no `INTERNET` permission (it has none today).
@@ -395,22 +396,23 @@ Engines exist (see section 0); remaining spec gaps:
 ## 4. UI (docs/PAGES_AND_FLOWS.md, docs/DESIGN.md)
 
 ### 4.1 Read tab: curriculum path and landing
-- [~] Curriculum list exists. Remaining:
+- [x] Compact Read home: Start here / Continue card (Sentence Zero on first visit), Everyday
+      Conversations ("Say hello and check in" dialogue + offline reply exercise), Guided lessons,
+      Sentence practice level browser for the 48 Tatoeba packs, Paste Text, and Saved Passages.
+- [~] Remaining curriculum & progression items:
   - [ ] Header with current progression tier (e.g. "Phase 1: Single-Sentence Decoding").
-  - [ ] Quick-resume card for the last active lesson.
-  - [ ] Lessons grouped by syntactic milestone (Modules 0.0 to 1.0+) with completion state.
+  - [ ] Persist quick-resume card and per-lesson completion state across app restarts in `user.db`
+        (needs a new table and a migration, see 1.5; currently tracks last opened source in session).
   - [ ] First-launch flow: land directly on Module 0.0 (Flow 1), swipeable cognate cards and the
         vowel soundboard.
-- [ ] Persist per-lesson progress (completed sentences / completed flag) in `user.db`
-      (needs a new table and a migration, see 1.5).
 
 ### 4.2 Custom text / paste flow (Flow 3)
-- [~] Raw-text sessions work (`StartRawText`), but only the sample sentence invokes them.
-  Remaining:
-  - [ ] FAB "+ Paste Text" opening a sheet (clipboard paste), save to `user_custom_texts`.
+- [x] Paste Text on Read opens a Spanish passage in the offline reader, with loading and retry.
+- [~] Custom text library follow-ups:
+  - [x] Opt in to saving a passage in Paste Text. Reopen or delete it from Saved Passages on Read.
   - [ ] Instant readability badge (see section 2).
   - [ ] "Simplify to Level N" toggle (needs 3.1) and original/simplified comparison toggle.
-  - [ ] List saved custom texts in Read (and/or Vault); delete and rename.
+  - [ ] Rename saved passages.
 
 ### 4.3 Reading canvas
 - [~] Tokenized canvas, translation, Gloss toggle, Hold for Calque (see section 0). Remaining:
@@ -418,7 +420,8 @@ Engines exist (see section 0); remaining spec gaps:
         (false cognates), Study Indigo background pill for actively learning words
         (`UserWordStatus.LEARNING`). Currently only text color is changed.
   - [ ] Hold-to-reveal should animate the vertical expansion of lines (spec: smooth expand).
-  - [ ] Top bar: progress indicator, full-sentence `[Listen]` button (3.2), global Gloss toggle.
+  - [x] Full-sentence Listen controls (3.2).
+  - [ ] Top bar: progress indicator and global Gloss toggle.
   - [ ] Bottom bar: `[Test Translation]` button opening the grader drawer (3.1).
   - [ ] Level 1+ multi-sentence passage layout (`ReaderMode.PARAGRAPH`): UI switch and layout.
   - [ ] Accessibility: content descriptions, minimum 48dp touch targets, TalkBack labels for
@@ -429,7 +432,7 @@ Engines exist (see section 0); remaining spec gaps:
 - [~] `WordPeekCard` exists (see section 0). Remaining:
   - [ ] Make it a half-height modal bottom sheet with the sentence visible above; dismiss by tap
         or back.
-  - [ ] `[Listen]` slow/normal audio buttons (3.2).
+  - [x] Listen and Slow controls for the tapped word (3.2).
   - [ ] Tense/person breakdown for conjugated verbs.
   - [ ] Amber 4-Part Card layout for false cognates (`word != lookalike`, actual meaning, how to
         say the lookalike, mnemonic); currently a text alert.
@@ -442,27 +445,29 @@ Engines exist (see section 0); remaining spec gaps:
 - [ ] Verdict pill: Spot On / Minor Issue / Missed Trap, explanation, literal vs natural.
 - [ ] Loading, unavailable-model, and fallback states.
 
-### 4.6 Toolbox tab (currently a placeholder; engines done)
-- [ ] 2-column bento grid layout + Smart Omni-Bar at the top.
-- [ ] Omni-Bar UI: digits / suffix / Spanish word routing with result previews.
+### 4.6 Toolbox tab
+- [x] Two-column tool grid and Smart Omni-Bar with offline result previews.
+- [x] Number Odometer opens from its tile or a numeric Omni-Bar result.
 - [ ] Trap Detector screen: filter chips, browsable 4-Part Cards, "Spot the Trap" quiz mode.
 - [ ] Word Transformer screen: suffix selector, stem vs morphing suffix highlight, gender rule,
       spelling quirks.
 - [ ] Tense Shifter screen: verb + pronoun pickers, draggable 4-stop timeline slider, live
       example sentence with the changing suffix (`ConjugatedVerbForm.suffix`) in bold color.
-- [ ] Number Odometer screen: scrollable 0..999,999 odometer, quick-increment chips,
-      masculine/feminine switch, clock/date tab, audio playback.
+- [x] Number Odometer: editable 0..999,999, quick increments, random, masculine/feminine,
+      clock and date inputs, and offline audio playback.
+- [ ] Add a scrollable digit wheel to Number Odometer.
 - [ ] Clitic Unpacker screen: animated explode into color-coded blocks and pre-verb toggle.
 - [ ] One ViewModel + `UiState` + `UiEvent` per sandbox (MVI), with tests.
 
-### 4.7 Vault tab (currently a placeholder)
+### 4.7 Vault tab
+- [x] Starred-word list with saved sentences, loading and retry, and an unstar action. The list
+      observes Room changes through `VaultViewModel`. Unstarring preserves reading history.
 - [ ] Mastery summary header: recognized cognates count, Learning count, Mastered count.
 - [ ] Filterable word cards (all / starred / learning / mastered): word, lemma, original context
       sentence.
 - [ ] Swipe right to promote to `Mastered` (removes highlight tint in future readings); undo
       snackbar.
-- [ ] Empty state and delete/unstar action.
-- [ ] VaultViewModel (MVI) backed by the `Flow` DAO queries.
+- [x] Empty state invites the reader to star a word.
 
 ### 4.8 Navigation, app shell, polish
 - [ ] Replace manual `NavStateManager` listener plumbing with state-hoisted navigation, preserve

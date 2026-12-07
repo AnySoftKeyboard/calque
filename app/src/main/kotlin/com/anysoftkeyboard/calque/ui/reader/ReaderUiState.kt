@@ -2,9 +2,13 @@ package com.anysoftkeyboard.calque.ui.reader
 
 import androidx.compose.runtime.Immutable
 import com.anysoftkeyboard.calque.data.models.CuratedLesson
+import com.anysoftkeyboard.calque.data.models.UserCustomText
+import com.anysoftkeyboard.calque.reader.ConversationReplyExercise
 import com.anysoftkeyboard.calque.reader.EnrichedSentence
+import com.anysoftkeyboard.calque.reader.PronunciationResult
 import com.anysoftkeyboard.calque.reader.ReaderMode
 import com.anysoftkeyboard.calque.reader.ReadingSource
+import com.anysoftkeyboard.calque.reader.ReplyEvaluation
 import com.anysoftkeyboard.calque.reader.TokenInspection
 
 /** Sub-view destinations for the Reader screen. */
@@ -27,6 +31,10 @@ data class ActiveSessionUiState(
     val isMirrorHeld: Boolean = false,
     val readerMode: ReaderMode = ReaderMode.SENTENCE_FOCUS,
     val isCompleted: Boolean = false,
+    val replyExercise: ConversationReplyExercise? = null,
+    val selectedReplyId: String? = null,
+    val customReplyText: String = "",
+    val replyEvaluation: ReplyEvaluation? = null,
 ) {
     val currentSentence: EnrichedSentence?
         get() = sentences.getOrNull(currentSentenceIndex)
@@ -52,4 +60,11 @@ data class ReaderUiState(
     val isLoading: Boolean = false,
     val activeSession: ActiveSessionUiState? = null,
     val errorMessage: String? = null,
+    val pronunciationResult: PronunciationResult? = null,
+    val openingRawText: Boolean = false,
+    val rawTextOpenFailed: Boolean = false,
+    val savedPassages: List<UserCustomText> = emptyList(),
+    val savedPassagesFailed: Boolean = false,
+    val deletingPassage: Boolean = false,
+    val lastReadingSource: ReadingSource? = null,
 )

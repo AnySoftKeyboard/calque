@@ -2,6 +2,7 @@ package com.anysoftkeyboard.calque.ui.reader
 
 import com.anysoftkeyboard.calque.data.models.CognateRule
 import com.anysoftkeyboard.calque.data.models.CuratedLesson
+import com.anysoftkeyboard.calque.di.AppContainer
 import com.anysoftkeyboard.calque.di.DefaultAppContainer
 import com.anysoftkeyboard.calque.di.InMemoryCognateRulesRepository
 import com.anysoftkeyboard.calque.di.InMemoryCuratedLessonsRepository
@@ -10,7 +11,13 @@ import com.anysoftkeyboard.calque.di.InMemoryFalseCognatesRepository
 import com.anysoftkeyboard.calque.di.InMemoryUserWordStateRepository
 import com.anysoftkeyboard.calque.linguistics.DictionaryEntry
 import com.anysoftkeyboard.calque.linguistics.UserWordStatus
+import com.anysoftkeyboard.calque.reader.CurriculumCatalog
+import com.anysoftkeyboard.calque.reader.GreetingConversation
+import com.anysoftkeyboard.calque.reader.PronunciationResult
+import com.anysoftkeyboard.calque.reader.PronunciationService
 import com.anysoftkeyboard.calque.reader.ReaderMode
+import com.anysoftkeyboard.calque.reader.ReadingSource
+import com.anysoftkeyboard.calque.reader.SpeechSpeed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -127,6 +134,38 @@ class ReaderViewModelTest {
     }
 
     @Test
+    fun listenReadsTheCurrentSentenceAndReportsMissingVoice() =
+        runTest(testDispatcher) {
+            val calls = mutableListOf<Pair<String, SpeechSpeed>>()
+            val service =
+                object : PronunciationService {
+                    override suspend fun speak(
+                        text: String,
+                        speed: SpeechSpeed
+                    ): PronunciationResult {
+                        calls.add(text to speed)
+                        return PronunciationResult.VOICE_NOT_INSTALLED
+                    }
+
+                    override fun stop() = Unit
+
+                    override fun close() = Unit
+                }
+            val model = ReaderViewModel(createContainer(), testDispatcher, testDispatcher, service)
+            model.onEvent(ReaderUiEvent.SelectLesson(sampleLesson))
+            advanceUntilIdle()
+
+            model.onEvent(ReaderUiEvent.ListenToSentence(SpeechSpeed.SLOW))
+            advanceUntilIdle()
+
+            assertEquals(listOf("El hotel es excelente." to SpeechSpeed.SLOW), calls)
+            assertEquals(
+                PronunciationResult.VOICE_NOT_INSTALLED,
+                model.uiState.value.pronunciationResult
+            )
+        }
+
+    @Test
     fun initialState_loadsCurriculumSuccessfully() =
         runTest(testDispatcher) {
             val container = createContainer()
@@ -206,6 +245,82 @@ class ReaderViewModelTest {
             assertNotNull(active)
             assertEquals("Raw Spanish Snippet", active!!.title)
             assertEquals(2, active.sentences.size)
+            assertTrue(container.userCustomTextRepository.getAll().isEmpty())
+        }
+
+    @Test
+    fun savedPassageCanBeReopenedAndDeletedAfterReaderRecreation() =
+        runTest(testDispatcher) {
+            val container = createContainer()
+            val first = ReaderViewModel(container, testDispatcher, testDispatcher)
+            val text = "¡Hola! Leo en casa."
+            first.onEvent(ReaderUiEvent.StartRawText("Pasted text", "  $text  ", save = true))
+            advanceUntilIdle()
+            assertTrue(first.uiState.value.activeSession?.source is ReadingSource.CustomText)
+
+            val reopened = ReaderViewModel(container, testDispatcher, testDispatcher)
+            advanceUntilIdle()
+            val saved = reopened.uiState.value.savedPassages.single()
+            assertEquals(text, saved.originalSpanish)
+            reopened.onEvent(ReaderUiEvent.OpenSavedPassage(saved))
+            advanceUntilIdle()
+            assertEquals("¡Hola!", reopened.uiState.value.activeSession?.currentSentence?.textEs)
+            assertEquals(listOf(saved), container.userCustomTextRepository.getAll())
+
+            reopened.onEvent(ReaderUiEvent.CloseSession)
+            advanceUntilIdle()
+            reopened.onEvent(ReaderUiEvent.DeleteSavedPassage(saved.textId))
+            advanceUntilIdle()
+            assertTrue(reopened.uiState.value.savedPassages.isEmpty())
+            assertTrue(container.userCustomTextRepository.getAll().isEmpty())
+        }
+
+    @Test
+    fun blankPassageDoesNotStartASession() =
+        runTest(testDispatcher) {
+            val model = ReaderViewModel(createContainer(), testDispatcher, testDispatcher)
+            advanceUntilIdle()
+
+            model.onEvent(ReaderUiEvent.StartRawText("Pasted text", " \n\t"))
+            advanceUntilIdle()
+
+            assertEquals(ReaderTab.CURRICULUM, model.uiState.value.currentTab)
+            assertFalse(model.uiState.value.openingRawText)
+            assertNull(model.uiState.value.activeSession)
+        }
+
+    @Test
+    fun passageCanBeRetriedAfterSessionCreationFails() =
+        runTest(testDispatcher) {
+            val container = createContainer()
+            var fail = true
+            val source =
+                object : AppContainer by container {
+                    override fun createReaderSession(source: ReadingSource) =
+                        if (fail) error("Dictionary unavailable")
+                        else container.createReaderSession(source)
+                }
+            val model = ReaderViewModel(source, testDispatcher, testDispatcher)
+            val event = ReaderUiEvent.StartRawText("Pasted text", "  ¡Hola! Leo en casa.  ")
+            advanceUntilIdle()
+
+            model.onEvent(event)
+            assertTrue(model.uiState.value.openingRawText)
+            advanceUntilIdle()
+            assertTrue(model.uiState.value.rawTextOpenFailed)
+            assertFalse(model.uiState.value.openingRawText)
+            assertEquals(ReaderTab.CURRICULUM, model.uiState.value.currentTab)
+
+            fail = false
+            model.onEvent(event)
+            advanceUntilIdle()
+            val state = model.uiState.value
+            assertFalse(state.rawTextOpenFailed)
+            assertEquals(ReaderTab.ACTIVE_SESSION, state.currentTab)
+            assertEquals(
+                listOf("¡Hola!", "Leo en casa."),
+                state.activeSession?.sentences?.map { it.textEs }
+            )
         }
 
     @Test
@@ -456,5 +571,77 @@ class ReaderViewModelTest {
             assertEquals(1, active.currentSentenceIndex)
             assertNull(active.selectedTokenIndex)
             assertNull(active.activeInspection)
+        }
+
+    @Test
+    fun conversationLesson_attachesReplyExerciseEvaluatesAndSpeaks() =
+        runTest(testDispatcher) {
+            val spoken = mutableListOf<String>()
+            val service =
+                object : PronunciationService {
+                    override suspend fun speak(
+                        text: String,
+                        speed: SpeechSpeed,
+                    ): PronunciationResult {
+                        spoken.add(text)
+                        return PronunciationResult.COMPLETED
+                    }
+
+                    override fun stop() = Unit
+
+                    override fun close() = Unit
+                }
+            val container = createContainer()
+            val viewModel =
+                ReaderViewModel(container, testDispatcher, testDispatcher, pronunciation = service)
+            advanceUntilIdle()
+
+            viewModel.onEvent(ReaderUiEvent.SelectLesson(GreetingConversation.lesson))
+            advanceUntilIdle()
+
+            val active = viewModel.uiState.value.activeSession!!
+            assertNotNull(active.replyExercise)
+
+            viewModel.onEvent(ReaderUiEvent.SelectReplyOption("bien_y_tu"))
+            val afterOption = viewModel.uiState.value.activeSession!!
+            assertEquals("bien_y_tu", afterOption.selectedReplyId)
+            assertTrue(afterOption.replyEvaluation?.accepted == true)
+
+            viewModel.onEvent(ReaderUiEvent.UpdateCustomReply("¡Hola! Todo bien."))
+            viewModel.onEvent(ReaderUiEvent.SubmitCustomReply)
+            val afterCustom = viewModel.uiState.value.activeSession!!
+            assertNull(afterCustom.selectedReplyId)
+            assertTrue(afterCustom.replyEvaluation?.accepted == true)
+
+            viewModel.onEvent(ReaderUiEvent.ListenToText("¡Hola! Todo bien."))
+            advanceUntilIdle()
+            assertEquals(listOf("¡Hola! Todo bien."), spoken)
+        }
+
+    @Test
+    fun closeSession_preservesLastReadingSourceForResume() =
+        runTest(testDispatcher) {
+            val container = createContainer()
+            val viewModel = ReaderViewModel(container, testDispatcher, testDispatcher)
+            advanceUntilIdle()
+
+            assertNull(viewModel.uiState.value.lastReadingSource)
+
+            viewModel.onEvent(ReaderUiEvent.SelectLesson(GreetingConversation.lesson))
+            advanceUntilIdle()
+            viewModel.onEvent(ReaderUiEvent.CloseSession)
+            advanceUntilIdle()
+
+            val lastSource = viewModel.uiState.value.lastReadingSource
+            assertNotNull(lastSource)
+            assertEquals("Say hello and check in", CurriculumCatalog.displayTitle(lastSource!!))
+
+            viewModel.onEvent(ReaderUiEvent.ResumeLastSession)
+            advanceUntilIdle()
+            assertEquals(ReaderTab.ACTIVE_SESSION, viewModel.uiState.value.currentTab)
+            assertEquals(
+                "Say hello and check in",
+                viewModel.uiState.value.activeSession?.title,
+            )
         }
 }
