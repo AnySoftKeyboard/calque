@@ -1,6 +1,5 @@
 package com.anysoftkeyboard.calque.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +39,8 @@ import com.anysoftkeyboard.calque.ui.reader.ReaderScreen
 import com.anysoftkeyboard.calque.ui.reader.ReaderUiEvent
 import com.anysoftkeyboard.calque.ui.reader.ReaderViewModel
 import com.anysoftkeyboard.calque.ui.theme.CalqueTheme
+import com.anysoftkeyboard.calque.ui.toolbox.ToolboxScreen
+import com.anysoftkeyboard.calque.ui.toolbox.ToolboxViewModel
 import com.anysoftkeyboard.calque.ui.vault.VaultScreen
 import com.anysoftkeyboard.calque.ui.vault.VaultViewModel
 
@@ -99,15 +100,19 @@ fun CalqueApp(
                     ReaderScreen(viewModel = readerViewModel)
                 }
                 NavDestination.TOOLBOX -> {
-                    PlaceholderScreen(
-                        content =
-                            "Toolbox Toys:\n\n" +
-                                "• False Friend Radar\n" +
-                                "• Word Transformer\n" +
-                                "• Tense Shifter\n" +
-                                "• Number Odometer\n" +
-                                "• Clitic Surgery",
-                    )
+                    val toolboxViewModel: ToolboxViewModel =
+                        viewModel(
+                            factory =
+                                viewModelFactory {
+                                    initializer {
+                                        ToolboxViewModel(
+                                            appContainer.omniBarEngine,
+                                            AndroidPronunciationService(applicationContext)
+                                        )
+                                    }
+                                }
+                        )
+                    ToolboxScreen(toolboxViewModel)
                 }
                 NavDestination.VAULT -> {
                     val vaultViewModel: VaultViewModel =
@@ -203,22 +208,5 @@ private fun BottomNavBar(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun PlaceholderScreen(content: String) {
-    val colors = CalqueTheme.colors
-
-    Box(
-        modifier = Modifier.fillMaxSize().background(colors.background).padding(24.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = content,
-            fontSize = 16.sp,
-            fontFamily = FontFamily.Serif,
-            color = colors.textPrimary,
-        )
     }
 }

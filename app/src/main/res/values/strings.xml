@@ -1,6 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Calque</string>
+    <string name="toolbox_search">Smart Omni-Bar</string>
+    <string name="toolbox_search_hint">Try 492, -tion, or carpeta</string>
+    <string name="toolbox_searching">Looking up…</string>
+    <string name="toolbox_search_failed">Couldn’t complete the lookup.</string>
+    <string name="toolbox_no_result">No match in the offline dictionary.</string>
+    <string name="toolbox_open_odometer">Open Number Odometer</string>
+    <string name="toolbox_odometer">Number Odometer</string>
+    <string name="toolbox_trap">Trap Detector</string>
+    <string name="toolbox_transformer">Word Transformer</string>
+    <string name="toolbox_tense">Tense Shifter</string>
+    <string name="toolbox_clitic">Clitic Unpacker</string>
+    <string name="toolbox_back">Back to Toolbox</string>
+    <string name="toolbox_number_input">Number (0–999,999)</string>
+    <string name="toolbox_time_input">Time (HH:mm)</string>
+    <string name="toolbox_date_input">Date (YYYY-MM-DD)</string>
+    <string name="toolbox_random">Random</string>
+    <string name="toolbox_masculine">Masculine</string>
+    <string name="toolbox_feminine">Feminine</string>
+    <string name="toolbox_number">Number</string>
+    <string name="toolbox_time">Time</string>
+    <string name="toolbox_date">Date</string>
+    <string name="toolbox_coming_soon">Coming soon</string>
     <string name="paste_text">Paste Text</string>
     <string name="paste_text_input">Spanish passage</string>
     <string name="paste_text_title">Pasted text</string>

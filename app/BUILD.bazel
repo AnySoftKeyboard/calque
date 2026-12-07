@@ -145,6 +145,20 @@ kt_android_local_test(
 )
 
 kt_android_local_test(
+    name = "toolbox_view_model_test",
+    srcs = ["src/test/kotlin/com/anysoftkeyboard/calque/ui/toolbox/ToolboxViewModelTest.kt"],
+    test_class = "com.anysoftkeyboard.calque.ui.toolbox.ToolboxViewModelTest",
+    deps = [
+        ":app_lib",
+        "//core/reader",
+        "//core/toolbox",
+        "@maven//junit/junit",
+        "@maven//org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm",
+        "@maven//org/jetbrains/kotlinx/kotlinx-coroutines-test-jvm",
+    ],
+)
+
+kt_android_local_test(
     name = "vault_view_model_test",
     srcs = ["src/test/kotlin/com/anysoftkeyboard/calque/ui/vault/VaultViewModelTest.kt"],
     test_class = "com.anysoftkeyboard.calque.ui.vault.VaultViewModelTest",

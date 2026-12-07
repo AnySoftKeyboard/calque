@@ -444,16 +444,17 @@ Engines exist (see section 0); remaining spec gaps:
 - [ ] Verdict pill: Spot On / Minor Issue / Missed Trap, explanation, literal vs natural.
 - [ ] Loading, unavailable-model, and fallback states.
 
-### 4.6 Toolbox tab (currently a placeholder; engines done)
-- [ ] 2-column bento grid layout + Smart Omni-Bar at the top.
-- [ ] Omni-Bar UI: digits / suffix / Spanish word routing with result previews.
+### 4.6 Toolbox tab
+- [x] Two-column tool grid and Smart Omni-Bar with offline result previews.
+- [x] Number Odometer opens from its tile or a numeric Omni-Bar result.
 - [ ] Trap Detector screen: filter chips, browsable 4-Part Cards, "Spot the Trap" quiz mode.
 - [ ] Word Transformer screen: suffix selector, stem vs morphing suffix highlight, gender rule,
       spelling quirks.
 - [ ] Tense Shifter screen: verb + pronoun pickers, draggable 4-stop timeline slider, live
       example sentence with the changing suffix (`ConjugatedVerbForm.suffix`) in bold color.
-- [ ] Number Odometer screen: scrollable 0..999,999 odometer, quick-increment chips,
-      masculine/feminine switch, clock/date tab, audio playback.
+- [x] Number Odometer: editable 0..999,999, quick increments, random, masculine/feminine,
+      clock and date inputs, and offline audio playback.
+- [ ] Add a scrollable digit wheel to Number Odometer.
 - [ ] Clitic Unpacker screen: animated explode into color-coded blocks and pre-verb toggle.
 - [ ] One ViewModel + `UiState` + `UiEvent` per sandbox (MVI), with tests.
 
