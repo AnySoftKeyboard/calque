@@ -3,6 +3,7 @@ package com.anysoftkeyboard.calque.ui.reader
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anysoftkeyboard.calque.data.models.CuratedLesson
+import com.anysoftkeyboard.calque.data.models.UserCustomText
 import com.anysoftkeyboard.calque.di.AppContainer
 import com.anysoftkeyboard.calque.linguistics.UserWordStatus
 import com.anysoftkeyboard.calque.reader.PronunciationService
@@ -41,6 +42,7 @@ class ReaderViewModel(
     /** In-flight token inspection; cancelled whenever the selection or sentence changes. */
     private var inspectionJob: Job? = null
     private var pronunciationJob: Job? = null
+    private var passagesJob: Job? = null
 
     init {
         loadCurriculum()
@@ -50,7 +52,11 @@ class ReaderViewModel(
         when (event) {
             is ReaderUiEvent.SelectLesson -> startCuratedLesson(event.lesson)
             is ReaderUiEvent.SelectLessonById -> startCuratedLessonById(event.lessonId)
-            is ReaderUiEvent.StartRawText -> startRawText(event.title, event.content)
+            is ReaderUiEvent.StartRawText -> startRawText(event.title, event.content, event.save)
+            is ReaderUiEvent.OpenSavedPassage ->
+                openPassage(ReadingSource.CustomText(event.passage), event.passage.title)
+            is ReaderUiEvent.DeleteSavedPassage -> deletePassage(event.textId)
+            ReaderUiEvent.RefreshSavedPassages -> refreshSavedPassages()
             ReaderUiEvent.ClearRawTextError ->
                 _uiState.update { it.copy(rawTextOpenFailed = false) }
             is ReaderUiEvent.NextSentence -> nextSentence()
@@ -103,6 +109,7 @@ class ReaderViewModel(
     }
 
     fun loadCurriculum() {
+        refreshSavedPassages()
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
             val lessons =
@@ -155,25 +162,41 @@ class ReaderViewModel(
         }
     }
 
-    fun startRawText(title: String, content: String) {
-        if (_uiState.value.openingRawText) return
+    fun startRawText(title: String, content: String, save: Boolean = false) {
         val text = content.trim()
         if (text.isEmpty()) return
+        val source =
+            if (save) {
+                ReadingSource.CustomText(
+                    UserCustomText(
+                        title = title,
+                        originalSpanish = text,
+                        createdTimestamp = System.currentTimeMillis()
+                    )
+                )
+            } else {
+                ReadingSource.RawText(title = title, content = text)
+            }
+        openPassage(source, title)
+    }
+
+    private fun openPassage(source: ReadingSource, title: String) {
+        if (_uiState.value.openingRawText || _uiState.value.deletingPassage) return
         _uiState.update { it.copy(openingRawText = true, rawTextOpenFailed = false) }
         viewModelScope.launch {
             try {
-                val source = ReadingSource.RawText(title = title, content = text)
                 val session =
                     withContext(defaultDispatcher) { appContainer.createReaderSession(source) }
                 val sentences = session.state.sentences
-                check(sentences.isNotEmpty()) { "Raw text yielded no sentences" }
+                check(sentences.isNotEmpty()) { "Passage yielded no sentences" }
+                val readingSource = persistNewPassage(source)
                 _uiState.update {
                     it.copy(
                         currentTab = ReaderTab.ACTIVE_SESSION,
                         activeSession =
                             ActiveSessionUiState(
                                 title = title,
-                                source = source,
+                                source = readingSource,
                                 sentences = sentences
                             ),
                         openingRawText = false,
@@ -184,6 +207,55 @@ class ReaderViewModel(
                 throw exception
             } catch (_: Exception) {
                 _uiState.update { it.copy(openingRawText = false, rawTextOpenFailed = true) }
+            }
+        }
+    }
+
+    private suspend fun persistNewPassage(source: ReadingSource): ReadingSource {
+        val text = (source as? ReadingSource.CustomText)?.customText ?: return source
+        if (text.textId != 0L) return source
+        val id = withContext(ioDispatcher) { appContainer.userCustomTextRepository.insert(text) }
+        check(id > 0L) { "Passage insert did not return an ID" }
+        return ReadingSource.CustomText(text.copy(textId = id))
+    }
+
+    private fun refreshSavedPassages() {
+        if (_uiState.value.deletingPassage) return
+        passagesJob?.cancel()
+        passagesJob =
+            viewModelScope.launch {
+                try {
+                    val passages =
+                        withContext(ioDispatcher) { appContainer.userCustomTextRepository.getAll() }
+                    _uiState.update {
+                        it.copy(savedPassages = passages, savedPassagesFailed = false)
+                    }
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (_: Exception) {
+                    _uiState.update { it.copy(savedPassagesFailed = true) }
+                }
+            }
+    }
+
+    private fun deletePassage(textId: Long) {
+        if (_uiState.value.deletingPassage || _uiState.value.openingRawText) return
+        passagesJob?.cancel()
+        _uiState.update { it.copy(deletingPassage = true, savedPassagesFailed = false) }
+        viewModelScope.launch {
+            try {
+                withContext(ioDispatcher) { appContainer.userCustomTextRepository.delete(textId) }
+                _uiState.update { state ->
+                    state.copy(
+                        savedPassages = state.savedPassages.filterNot { it.textId == textId }
+                    )
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: Exception) {
+                _uiState.update { it.copy(savedPassagesFailed = true) }
+            } finally {
+                _uiState.update { it.copy(deletingPassage = false) }
             }
         }
     }

@@ -2,6 +2,7 @@ package com.anysoftkeyboard.calque.ui.reader
 
 import androidx.compose.runtime.Immutable
 import com.anysoftkeyboard.calque.data.models.CuratedLesson
+import com.anysoftkeyboard.calque.data.models.UserCustomText
 import com.anysoftkeyboard.calque.reader.EnrichedSentence
 import com.anysoftkeyboard.calque.reader.PronunciationResult
 import com.anysoftkeyboard.calque.reader.ReaderMode
@@ -56,4 +57,7 @@ data class ReaderUiState(
     val pronunciationResult: PronunciationResult? = null,
     val openingRawText: Boolean = false,
     val rawTextOpenFailed: Boolean = false,
+    val savedPassages: List<UserCustomText> = emptyList(),
+    val savedPassagesFailed: Boolean = false,
+    val deletingPassage: Boolean = false,
 )

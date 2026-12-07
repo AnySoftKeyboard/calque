@@ -243,6 +243,34 @@ class ReaderViewModelTest {
             assertNotNull(active)
             assertEquals("Raw Spanish Snippet", active!!.title)
             assertEquals(2, active.sentences.size)
+            assertTrue(container.userCustomTextRepository.getAll().isEmpty())
+        }
+
+    @Test
+    fun savedPassageCanBeReopenedAndDeletedAfterReaderRecreation() =
+        runTest(testDispatcher) {
+            val container = createContainer()
+            val first = ReaderViewModel(container, testDispatcher, testDispatcher)
+            val text = "¡Hola! Leo en casa."
+            first.onEvent(ReaderUiEvent.StartRawText("Pasted text", "  $text  ", save = true))
+            advanceUntilIdle()
+            assertTrue(first.uiState.value.activeSession?.source is ReadingSource.CustomText)
+
+            val reopened = ReaderViewModel(container, testDispatcher, testDispatcher)
+            advanceUntilIdle()
+            val saved = reopened.uiState.value.savedPassages.single()
+            assertEquals(text, saved.originalSpanish)
+            reopened.onEvent(ReaderUiEvent.OpenSavedPassage(saved))
+            advanceUntilIdle()
+            assertEquals("¡Hola!", reopened.uiState.value.activeSession?.currentSentence?.textEs)
+            assertEquals(listOf(saved), container.userCustomTextRepository.getAll())
+
+            reopened.onEvent(ReaderUiEvent.CloseSession)
+            advanceUntilIdle()
+            reopened.onEvent(ReaderUiEvent.DeleteSavedPassage(saved.textId))
+            advanceUntilIdle()
+            assertTrue(reopened.uiState.value.savedPassages.isEmpty())
+            assertTrue(container.userCustomTextRepository.getAll().isEmpty())
         }
 
     @Test

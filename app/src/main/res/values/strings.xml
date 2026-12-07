@@ -5,6 +5,12 @@
     <string name="paste_text_input">Spanish passage</string>
     <string name="paste_text_title">Pasted text</string>
     <string name="paste_text_read">Read</string>
+    <string name="passage_save">Save passage</string>
+    <string name="passages_heading">Saved Passages</string>
+    <string name="passages_empty">Save a passage from Paste Text to read it again.</string>
+    <string name="passages_failed">Couldn’t update saved passages.</string>
+    <string name="passage_delete">Delete</string>
+    <string name="passage_delete_confirm">Delete this saved passage?</string>
     <string name="paste_text_cancel">Cancel</string>
     <string name="paste_text_opening">Opening passage…</string>
     <string name="paste_text_open_failed">Couldn’t open the passage. Try again.</string>

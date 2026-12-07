@@ -1,6 +1,7 @@
 package com.anysoftkeyboard.calque.ui.reader
 
 import com.anysoftkeyboard.calque.data.models.CuratedLesson
+import com.anysoftkeyboard.calque.data.models.UserCustomText
 import com.anysoftkeyboard.calque.linguistics.UserWordStatus
 import com.anysoftkeyboard.calque.reader.ReaderMode
 import com.anysoftkeyboard.calque.reader.SpeechSpeed
@@ -14,7 +15,14 @@ sealed interface ReaderUiEvent {
     data class SelectLessonById(val lessonId: String) : ReaderUiEvent
 
     /** Starts an ad-hoc reading session from pasted/raw text. */
-    data class StartRawText(val title: String, val content: String) : ReaderUiEvent
+    data class StartRawText(val title: String, val content: String, val save: Boolean = false) :
+        ReaderUiEvent
+
+    data class OpenSavedPassage(val passage: UserCustomText) : ReaderUiEvent
+
+    data class DeleteSavedPassage(val textId: Long) : ReaderUiEvent
+
+    data object RefreshSavedPassages : ReaderUiEvent
 
     data object ClearRawTextError : ReaderUiEvent
 

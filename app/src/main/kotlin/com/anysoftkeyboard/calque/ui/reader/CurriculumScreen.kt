@@ -36,6 +36,7 @@ fun CurriculumScreen(
     onStartCustomText: (String, String) -> Unit,
     onPasteText: () -> Unit,
     modifier: Modifier = Modifier,
+    savedPassages: @Composable () -> Unit = {},
 ) {
     val colors = CalqueTheme.colors
 
@@ -96,6 +97,8 @@ fun CurriculumScreen(
         }
 
         Spacer(modifier = Modifier.height(16.dp))
+
+        savedPassages()
 
         // Lessons List
         if (lessons.isEmpty()) {
